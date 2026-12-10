@@ -147,6 +147,7 @@ def normalise(t):
         s,
     )
     s = re.sub(r"\bq(\d+) s\b", r"q\1", s)
+    s = re.sub(r"\bcalendar days\b", "days", s)
     s = re.sub(r"\b(?:missing|absent) or null\b|\bnull or missing\b", "ismissing", s)
     s = re.sub(r"\b(?:is|are|was) (?:missing|absent|null)\b", " is ismissing", s)
     s = re.sub(

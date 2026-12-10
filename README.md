@@ -44,6 +44,8 @@ BASE_URL=http://localhost:8000 python -m pytest -q    # against a running server
 python -m tests.check_corpus -v 10                    # spoken rules that compile wrongly
 ```
 
+`qa/` holds a second suite, written independently from the statement with its own reference model: see [qa/README.md](qa/README.md), and [qa/RESOLUTION.md](qa/RESOLUTION.md) for what came of its findings.
+
 Set `NIGHT0` to the path of the organisers' practice night to replay it as well. That file is not in this repository.
 
 ## How it works

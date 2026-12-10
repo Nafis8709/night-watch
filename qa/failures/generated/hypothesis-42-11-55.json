@@ -1,0 +1,151 @@
+{
+  "name": "hypothesis-42-11-55",
+  "structured_rules": {
+    "1": {
+      "version": "R1",
+      "default": {
+        "decision": "APPROVE",
+        "reason": "NONE"
+      },
+      "rules": []
+    }
+  },
+  "batches": [
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T08:00:00+06:00",
+            "hold_capacity_per_hour": 10,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 42
+              }
+            ],
+            "rules": {
+              "version": "R1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": []
+            }
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        }
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 2,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:00:20+06:00",
+          "received_at": "2026-12-10T22:00:20+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 11
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {},
+            "balance_after": 31
+          }
+        }
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 3,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:00:30+06:00",
+          "received_at": "2026-12-10T22:00:30+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 55
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "DECLINE",
+            "reason_codes": [
+              "INSUFFICIENT_FUNDS"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 31
+          }
+        }
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 4,
+          "type": "SESSION_END",
+          "ts": "2026-12-10T22:00:40+06:00",
+          "received_at": "2026-12-10T22:00:40+06:00"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        }
+      }
+    ]
+  ]
+}

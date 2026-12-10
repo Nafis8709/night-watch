@@ -1,0 +1,212 @@
+[
+  {
+    "seq": 1,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "seconds": 0.0014530729968100786
+    },
+    "differences": []
+  },
+  {
+    "seq": 2,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "seconds": 0.001180443010525778
+    },
+    "differences": []
+  },
+  {
+    "seq": 4,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "seconds": 0.04531744899577461
+    },
+    "differences": []
+  },
+  {
+    "seq": 3,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "seconds": 0.0039544900064356625
+    },
+    "differences": []
+  },
+  {
+    "seq": 5,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "seconds": 0.0022816720011178404
+    },
+    "differences": []
+  },
+  {
+    "seq": 6,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "HOLD",
+        "reason_codes": [
+          "ACCOUNT_TAKEOVER"
+        ],
+        "matched_rules": [
+          "R-ATO-03"
+        ],
+        "actions": [],
+        "balance_after": 65000,
+        "facts": {
+          "f.mins_since_sim_swap": 15,
+          "counterparty.is_new": true,
+          "f.out_count_10m": 0,
+          "f.failed_logins_45m": 2
+        },
+        "explanation": "HOLD by R-ATO-03 (ACCOUNT_TAKEOVER); facts: f.mins_since_sim_swap=15, counterparty.is_new=true, f.out_count_10m=0, f.failed_logins_45m=2."
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "HOLD",
+        "reason_codes": [
+          "ACCOUNT_TAKEOVER"
+        ],
+        "matched_rules": [
+          "R-ATO-03"
+        ],
+        "actions": [],
+        "balance_after": 65000,
+        "facts": {
+          "f.mins_since_sim_swap": 15,
+          "counterparty.is_new": true,
+          "f.out_count_10m": 0,
+          "f.failed_logins_45m": 2
+        },
+        "explanation": "HOLD (ACCOUNT_TAKEOVER): matched R-ATO-03; facts: f.mins_since_sim_swap=15, counterparty.is_new=true, f.out_count_10m=0, f.failed_logins_45m=2."
+      },
+      "seconds": 0.0019287409959360957
+    },
+    "differences": [],
+    "exact_explanation_match": false
+  },
+  {
+    "seq": 7,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      },
+      "seconds": 0.0017613590025575832
+    },
+    "differences": []
+  }
+]

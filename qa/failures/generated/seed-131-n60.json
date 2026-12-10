@@ -1,0 +1,2673 @@
+{
+  "name": "seed-131-n60",
+  "structured_rules": {
+    "1": {
+      "version": "R1",
+      "default": {
+        "decision": "APPROVE",
+        "reason": "NONE"
+      },
+      "rules": [
+        {
+          "id": "B",
+          "priority": 1,
+          "enabled": true,
+          "decision": "APPROVE",
+          "reason": "MULE_ACTIVITY",
+          "freeze": false,
+          "stop": true,
+          "when": {
+            "all": [
+              {
+                "fact": "event.amount",
+                "op": "lt",
+                "value": 50
+              },
+              {
+                "any": [
+                  {
+                    "fact": "event.memo",
+                    "op": "contains_any",
+                    "value": [
+                      "gift",
+                      "টাকা",
+                      "é"
+                    ]
+                  },
+                  {
+                    "fact": "event.memo",
+                    "op": "is_missing",
+                    "value": null
+                  }
+                ]
+              }
+            ]
+          },
+          "text": "Approve it as mule activity when both the amount is less than 50 and either the memo contains any of these, ignoring case: \"gift\", \"টাকা\", \"é\" or the memo is missing or null. Once that matches, don't check any further rules."
+        },
+        {
+          "id": "A",
+          "priority": 1,
+          "enabled": true,
+          "decision": "APPROVE",
+          "reason": "MULE_ACTIVITY",
+          "freeze": false,
+          "stop": false,
+          "when": {
+            "fact": "f.failed_logins_60m",
+            "op": "gte",
+            "value": 2,
+            "phrase": "the number of earlier failed logins by the same customer in the 60 minutes before this event"
+          },
+          "text": "If the number of earlier failed logins by the same customer in the 60 minutes before this event is at least 2, then approve it as mule activity, and keep checking the rest."
+        },
+        {
+          "id": "C",
+          "priority": 10,
+          "enabled": true,
+          "decision": "APPROVE",
+          "reason": "MULE_ACTIVITY",
+          "freeze": false,
+          "stop": true,
+          "when": {
+            "fact": "txn.hour",
+            "op": "gte",
+            "value": 23
+          },
+          "text": "If the Dhaka clock hour when the payment happened is at least 23, then approve it as mule activity, and don't check any further rules."
+        }
+      ]
+    },
+    "32": {
+      "version": "R2",
+      "default": {
+        "decision": "HOLD",
+        "reason": "NONE"
+      },
+      "rules": [
+        {
+          "id": "R",
+          "priority": 10,
+          "enabled": true,
+          "decision": "DECLINE",
+          "reason": "ACCOUNT_TAKEOVER",
+          "freeze": false,
+          "stop": true,
+          "when": {
+            "fact": "counterparty.confirmed_fraud",
+            "op": "eq",
+            "value": true
+          },
+          "text": "If whether the payee is a confirmed fraudster is equal to true, then decline it as an account takeover, and don't check any further rules."
+        }
+      ]
+    }
+  },
+  "batches": [
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 1,
+          "type": "SESSION_START",
+          "ts": "2026-12-10T22:00:00+06:00",
+          "received_at": "2026-12-10T22:00:00+06:00",
+          "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T08:00:00+06:00",
+            "hold_capacity_per_hour": 5,
+            "gap_timeout_ms": 1500,
+            "accounts": [
+              {
+                "account_id": "A-1",
+                "customer_id": "C-1",
+                "balance": 2500
+              },
+              {
+                "account_id": "A-2",
+                "customer_id": "C-2",
+                "balance": 500
+              },
+              {
+                "account_id": "A-3",
+                "customer_id": "C-3",
+                "balance": 3000
+              }
+            ],
+            "rules": {
+              "version": "R1",
+              "default": {
+                "decision": "APPROVE",
+                "reason": "NONE"
+              },
+              "rules": [
+                {
+                  "id": "B",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "Approve it as mule activity when both the amount is less than 50 and either the memo contains any of these, ignoring case: \"gift\", \"টাকা\", \"é\" or the memo is missing or null. Once that matches, don't check any further rules."
+                },
+                {
+                  "id": "A",
+                  "priority": 1,
+                  "enabled": true,
+                  "text": "If the number of earlier failed logins by the same customer in the 60 minutes before this event is at least 2, then approve it as mule activity, and keep checking the rest."
+                },
+                {
+                  "id": "C",
+                  "priority": 10,
+                  "enabled": true,
+                  "text": "If the Dhaka clock hour when the payment happened is at least 23, then approve it as mule activity, and don't check any further rules."
+                }
+              ]
+            }
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        }
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 3,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:02:47+06:00",
+          "received_at": "2026-12-10T22:02:47+06:00",
+          "card_id": "Card-3",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 2500
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 490
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 4,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T22:04:23+06:00",
+          "received_at": "2026-12-10T22:04:23+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 3000
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 5500
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 6,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:07:41+06:00",
+          "received_at": "2026-12-10T22:07:41+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 2500,
+          "memo": "Café"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 3000
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 2,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:01:17+06:00",
+          "received_at": "2026-12-10T22:01:17+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 10
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 2990
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 5,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:05:56+06:00",
+          "received_at": "2026-12-10T22:05:56+06:00",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": false,
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.012
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 3,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:02:47+06:00",
+          "received_at": "2026-12-10T22:02:47+06:00",
+          "card_id": "Card-3",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 2500
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 490
+          }
+        },
+        "delay": 0.015
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 8,
+          "type": "ANALYST_VERDICT",
+          "ts": "2026-12-10T22:10:58+06:00",
+          "received_at": "2026-12-10T22:10:58+06:00",
+          "ref_seq": 8,
+          "verdict": "LEGIT"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 9,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:11:02+06:00",
+          "received_at": "2026-12-10T22:11:02+06:00",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": true,
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 11,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T22:13:07+06:00",
+          "received_at": "2026-12-10T22:13:07+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 250
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 3250
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 10,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:11:58+06:00",
+          "received_at": "2026-12-10T22:11:58+06:00",
+          "card_id": "Card-2",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 9
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 1,
+              "txn.hour": 22
+            },
+            "balance_after": 500
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 7,
+          "type": "REMITTANCE_IN",
+          "ts": "2026-12-10T22:09:38+06:00",
+          "received_at": "2026-12-10T22:09:38+06:00",
+          "source_country": "MY",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 9
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 509
+          }
+        },
+        "delay": 0.012
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 14,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:17:08+06:00",
+          "received_at": "2026-12-10T22:17:08+06:00",
+          "rail": "INTERNAL",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "A-3",
+            "bank": "Byte City Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 1,
+          "memo": null
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 1,
+              "txn.hour": 22
+            },
+            "balance_after": 490
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 13,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:15:37+06:00",
+          "received_at": "2026-12-10T22:15:37+06:00",
+          "card_id": "Card-2",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 9
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 1,
+              "txn.hour": 22
+            },
+            "balance_after": 491
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 15,
+          "type": "PASSWORD_RESET",
+          "ts": "2026-12-10T22:17:35+06:00",
+          "received_at": "2026-12-10T22:17:35+06:00",
+          "device_id": "D-1",
+          "method": "SMS_OTP",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 12,
+          "type": "ANALYST_VERDICT",
+          "ts": "2026-12-10T22:14:13+06:00",
+          "received_at": "2026-12-10T22:14:13+06:00",
+          "ref_seq": 5,
+          "verdict": "LEGIT"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 16,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:18:09+06:00",
+          "received_at": "2026-12-10T22:18:09+06:00",
+          "card_id": "Card-2",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 3000
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "DECLINE",
+            "reason_codes": [
+              "INSUFFICIENT_FUNDS"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 490
+          }
+        },
+        "delay": 0.012
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 19,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:20:43+06:00",
+          "received_at": "2026-12-10T22:20:43+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 50
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 441
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 17,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T22:19:06+06:00",
+          "received_at": "2026-12-10T22:19:06+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 1
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 3251
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 18,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T22:19:55+06:00",
+          "received_at": "2026-12-10T22:19:55+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 11
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 3262
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 20,
+          "type": "BENEFICIARY_ADD",
+          "ts": "2026-12-10T22:21:45+06:00",
+          "received_at": "2026-12-10T22:21:45+06:00",
+          "beneficiary": {
+            "account_id": "X-1",
+            "bank": "Eastern Bank",
+            "name": "Payee"
+          },
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 21,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T22:23:29+06:00",
+          "received_at": "2026-12-10T22:23:29+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 10
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 451
+          }
+        },
+        "delay": 0.012
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 25,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:27:13+06:00",
+          "received_at": "2026-12-10T22:27:13+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 3000,
+          "memo": "Café"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 252
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 24,
+          "type": "REMITTANCE_IN",
+          "ts": "2026-12-10T22:26:49+06:00",
+          "received_at": "2026-12-10T22:26:49+06:00",
+          "source_country": "MY",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 3000
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 3490
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 22,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:23:34+06:00",
+          "received_at": "2026-12-10T22:23:34+06:00",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": false,
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 23,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:25:29+06:00",
+          "received_at": "2026-12-10T22:25:29+06:00",
+          "card_id": "Card-1",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 10
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 3252
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 26,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:29:05+06:00",
+          "received_at": "2026-12-10T22:29:05+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 9,
+          "memo": "টাকা"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 1,
+              "txn.hour": 22
+            },
+            "balance_after": 442
+          }
+        },
+        "delay": 0.012
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 31,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:33:51+06:00",
+          "received_at": "2026-12-10T22:33:51+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 250,
+          "memo": "gift"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 1,
+              "txn.hour": 22
+            },
+            "balance_after": 3250
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 28,
+          "type": "SIM_SWAP",
+          "ts": "2026-12-10T22:30:37+06:00",
+          "received_at": "2026-12-10T22:30:37+06:00",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 27,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:29:08+06:00",
+          "received_at": "2026-12-10T22:29:08+06:00",
+          "card_id": "Card-3",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 10
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 1,
+              "txn.hour": 22
+            },
+            "balance_after": 432
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 30,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T22:33:07+06:00",
+          "received_at": "2026-12-10T22:33:07+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 10
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 3500
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 29,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:31:25+06:00",
+          "received_at": "2026-12-10T22:31:25+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 10
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "MULE_ACTIVITY"
+            ],
+            "matched_rules": [
+              "B"
+            ],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 0,
+              "txn.hour": 22
+            },
+            "balance_after": 242
+          }
+        },
+        "delay": 0.012
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 31,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:33:51+06:00",
+          "received_at": "2026-12-10T22:33:51+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 250,
+          "memo": "gift"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "f.failed_logins_60m": 1,
+              "txn.hour": 22
+            },
+            "balance_after": 3250
+          }
+        },
+        "delay": 0.015
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 35,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:36:32+06:00",
+          "received_at": "2026-12-10T22:36:32+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 100,
+          "memo": "Café"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": null
+            },
+            "balance_after": 142
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 32,
+          "type": "RULES_UPDATE",
+          "ts": "2026-12-10T22:34:24+06:00",
+          "received_at": "2026-12-10T22:34:24+06:00",
+          "rules": {
+            "version": "R2",
+            "default": {
+              "decision": "HOLD",
+              "reason": "NONE"
+            },
+            "rules": [
+              {
+                "id": "R",
+                "priority": 10,
+                "enabled": true,
+                "text": "If whether the payee is a confirmed fraudster is equal to true, then decline it as an account takeover, and don't check any further rules."
+              }
+            ]
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 34,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:35:07+06:00",
+          "received_at": "2026-12-10T22:35:07+06:00",
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Eastern Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 3000,
+          "memo": "gift"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": false
+            },
+            "balance_after": 250
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 33,
+          "type": "DEVICE_CHANGE",
+          "ts": "2026-12-10T22:34:58+06:00",
+          "received_at": "2026-12-10T22:34:58+06:00",
+          "old_device_id": "D-0",
+          "new_device_id": "D-1",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 36,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:37:47+06:00",
+          "received_at": "2026-12-10T22:37:47+06:00",
+          "card_id": "Card-3",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 9
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": null
+            },
+            "balance_after": 423
+          }
+        },
+        "delay": 0.012
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 32,
+          "type": "RULES_UPDATE",
+          "ts": "2026-12-10T22:34:24+06:00",
+          "received_at": "2026-12-10T22:34:24+06:00",
+          "rules": {
+            "version": "R2",
+            "default": {
+              "decision": "HOLD",
+              "reason": "NONE"
+            },
+            "rules": [
+              {
+                "id": "R",
+                "priority": 10,
+                "enabled": true,
+                "text": "If whether the payee is a confirmed fraudster is equal to true, then decline it as an account takeover, and don't check any further rules."
+              }
+            ]
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.015
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 38,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:40:01+06:00",
+          "received_at": "2026-12-10T22:40:01+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 9
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": null
+            },
+            "balance_after": 414
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 41,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:44:36+06:00",
+          "received_at": "2026-12-10T22:44:36+06:00",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": true,
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 37,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:39:35+06:00",
+          "received_at": "2026-12-10T22:39:35+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 3000,
+          "memo": "ordinary"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "DECLINE",
+            "reason_codes": [
+              "INSUFFICIENT_FUNDS"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 250
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 40,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:43:11+06:00",
+          "received_at": "2026-12-10T22:43:11+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 10,
+          "memo": ""
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": null
+            },
+            "balance_after": 132
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 39,
+          "type": "DEVICE_CHANGE",
+          "ts": "2026-12-10T22:41:31+06:00",
+          "received_at": "2026-12-10T22:41:31+06:00",
+          "old_device_id": "D-0",
+          "new_device_id": "D-1",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.012
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 44,
+          "type": "REMITTANCE_IN",
+          "ts": "2026-12-10T22:48:53+06:00",
+          "received_at": "2026-12-10T22:48:53+06:00",
+          "source_country": "MY",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 9
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 259
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 42,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:45:10+06:00",
+          "received_at": "2026-12-10T22:45:10+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 3000,
+          "memo": "gift"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "DECLINE",
+            "reason_codes": [
+              "INSUFFICIENT_FUNDS"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 250
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 46,
+          "type": "REMITTANCE_IN",
+          "ts": "2026-12-10T22:51:48+06:00",
+          "received_at": "2026-12-10T22:51:48+06:00",
+          "source_country": "MY",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 250
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 653
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 43,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:46:53+06:00",
+          "received_at": "2026-12-10T22:46:53+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 2500
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "DECLINE",
+            "reason_codes": [
+              "INSUFFICIENT_FUNDS"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 414
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 45,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T22:50:11+06:00",
+          "received_at": "2026-12-10T22:50:11+06:00",
+          "card_id": "Card-3",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 11
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "HOLD_CAPACITY_EXCEEDED"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": null
+            },
+            "balance_after": 403
+          }
+        },
+        "delay": 0.012
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 46,
+          "type": "REMITTANCE_IN",
+          "ts": "2026-12-10T22:51:48+06:00",
+          "received_at": "2026-12-10T22:51:48+06:00",
+          "source_country": "MY",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 250
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 653
+          }
+        },
+        "delay": 0.015
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 48,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:52:14+06:00",
+          "received_at": "2026-12-10T22:52:14+06:00",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": true,
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 47,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:52:04+06:00",
+          "received_at": "2026-12-10T22:52:04+06:00",
+          "rail": "INTERNAL",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "A-3",
+            "bank": "Byte City Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 50,
+          "memo": "টাকা"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "HOLD_CAPACITY_EXCEEDED"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": false
+            },
+            "balance_after": 209
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 50,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T22:55:39+06:00",
+          "received_at": "2026-12-10T22:55:39+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-3",
+          "amount": 100
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 803
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 51,
+          "type": "BILL_PAY",
+          "ts": "2026-12-10T22:56:27+06:00",
+          "received_at": "2026-12-10T22:56:27+06:00",
+          "biller_category": "ELECTRICITY",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 250
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "DECLINE",
+            "reason_codes": [
+              "INSUFFICIENT_FUNDS"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 209
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 49,
+          "type": "SIM_SWAP",
+          "ts": "2026-12-10T22:53:40+06:00",
+          "received_at": "2026-12-10T22:53:40+06:00",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.012
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 52,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T22:57:07+06:00",
+          "received_at": "2026-12-10T22:57:07+06:00",
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Eastern Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 11,
+          "memo": ""
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "HOLD_CAPACITY_EXCEEDED"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": false
+            },
+            "balance_after": 198
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 53,
+          "type": "MFS_CASHOUT",
+          "ts": "2026-12-10T22:58:36+06:00",
+          "received_at": "2026-12-10T22:58:36+06:00",
+          "agent_id": "Agent-1",
+          "geo": "Dhaka",
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 1,
+          "memo": "টাকা"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "HOLD_CAPACITY_EXCEEDED"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": null
+            },
+            "balance_after": 197
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 56,
+          "type": "SALARY_CREDIT",
+          "ts": "2026-12-10T23:00:08+06:00",
+          "received_at": "2026-12-10T23:00:08+06:00",
+          "source": "Employer",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 2500
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 2632
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 54,
+          "type": "PASSWORD_RESET",
+          "ts": "2026-12-10T22:58:41+06:00",
+          "received_at": "2026-12-10T22:58:41+06:00",
+          "device_id": "D-1",
+          "method": "SMS_OTP",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 55,
+          "type": "LOGIN",
+          "ts": "2026-12-10T22:58:44+06:00",
+          "received_at": "2026-12-10T22:58:44+06:00",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "success": false,
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.012
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 54,
+          "type": "PASSWORD_RESET",
+          "ts": "2026-12-10T22:58:41+06:00",
+          "received_at": "2026-12-10T22:58:41+06:00",
+          "device_id": "D-1",
+          "method": "SMS_OTP",
+          "customer": {
+            "id": "C-3",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.015
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 57,
+          "type": "PASSWORD_RESET",
+          "ts": "2026-12-10T23:00:21+06:00",
+          "received_at": "2026-12-10T23:00:21+06:00",
+          "device_id": "D-1",
+          "method": "SMS_OTP",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.0
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 58,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T23:00:58+06:00",
+          "received_at": "2026-12-10T23:00:58+06:00",
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Eastern Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "customer": {
+            "id": "C-2",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-2",
+          "amount": 10,
+          "memo": "gift"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": false
+            },
+            "balance_after": 187
+          }
+        },
+        "delay": 0.003
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 61,
+          "type": "REMITTANCE_IN",
+          "ts": "2026-12-10T23:03:18+06:00",
+          "received_at": "2026-12-10T23:03:18+06:00",
+          "source_country": "MY",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 100
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "APPROVE",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "balance_after": 2623
+          }
+        },
+        "delay": 0.006
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 59,
+          "type": "TRANSFER",
+          "ts": "2026-12-10T23:02:17+06:00",
+          "received_at": "2026-12-10T23:02:17+06:00",
+          "rail": "NPSB",
+          "device_id": "D-1",
+          "geo": "Dhaka",
+          "counterparty": {
+            "account_id": "X-1",
+            "bank": "Eastern Bank",
+            "name": "Payee",
+            "first_seen": null
+          },
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 100,
+          "memo": ""
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": false
+            },
+            "balance_after": 2532
+          }
+        },
+        "delay": 0.009000000000000001
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 60,
+          "type": "CARD_TXN",
+          "ts": "2026-12-10T23:02:50+06:00",
+          "received_at": "2026-12-10T23:02:50+06:00",
+          "card_id": "Card-1",
+          "merchant": {
+            "id": "M-1",
+            "category": "GROCERY",
+            "country": "BD"
+          },
+          "entry_mode": "POS",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          },
+          "account_id": "A-1",
+          "amount": 9
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "HOLD",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": [],
+            "facts": {
+              "counterparty.confirmed_fraud": null
+            },
+            "balance_after": 2523
+          }
+        },
+        "delay": 0.012
+      },
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 57,
+          "type": "PASSWORD_RESET",
+          "ts": "2026-12-10T23:00:21+06:00",
+          "received_at": "2026-12-10T23:00:21+06:00",
+          "device_id": "D-1",
+          "method": "SMS_OTP",
+          "customer": {
+            "id": "C-1",
+            "segment": "SALARIED",
+            "age_band": "26-35",
+            "account_age_days": 500,
+            "last_active_days": 2,
+            "avg_monthly_out": 2000,
+            "home_geo": "Rajshahi"
+          }
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        },
+        "delay": 0.015
+      }
+    ],
+    [
+      {
+        "event": {
+          "session_id": "fixture",
+          "seq": 62,
+          "type": "SESSION_END",
+          "ts": "2026-12-10T23:03:19+06:00",
+          "received_at": "2026-12-10T23:03:19+06:00"
+        },
+        "expected": {
+          "status": 200,
+          "body": {
+            "decision": "ACK",
+            "reason_codes": [
+              "NONE"
+            ],
+            "matched_rules": [],
+            "actions": []
+          }
+        }
+      }
+    ]
+  ],
+  "seed": 131,
+  "events": 60
+}

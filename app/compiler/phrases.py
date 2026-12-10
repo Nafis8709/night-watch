@@ -209,7 +209,10 @@ def same_key(text, field):
             r"different devices|distinct devices|customer (?:has )?(?:logged|used|signed)",
         ):
             return "device_id"
-    if has(text, r"\b(?:same|this|that|the) card\b"):
+    if has(
+        text,
+        r"\b(?:(?:same|this|that|the|their|its|one) |\w+'s )(?:same |own |bank |debit |credit )?card\b(?! (?:payment|transaction|purchase|spend))",
+    ):
         return "card_id"
     if has(
         text,
@@ -231,6 +234,8 @@ def pick(agg, types, window, key=None, where=None, current=None):
     found = [(n, f) for n, f in FEATURES.items() if f.agg == agg and set(f.types) == types and f.window == window and f.where == where]
     if key == "device_id":  # a customer's count never stands in for a device's count
         found = [(n, f) for n, f in found if f.key == key]
+    if key in ("customer.id", "account_id") and types == {"CARD_TXN"}:
+        return UNDEFINED  # the table counts card payments per card only (RL 1.6, item 5)
     for attribute, wanted in (("key", key), ("current", current)):
         if len(found) > 1 and wanted is not None:
             found = [(n, f) for n, f in found if getattr(f, attribute) == wanted] or found
@@ -476,6 +481,9 @@ BOOLEAN = {
 NEGATED = r"\b(?:is|are|was|were|has|have|had|do|does|did|could|can) not\b|\bnot (?:made|from|in|yet|been|at|confirmed|a|new)\b|\bnever been confirmed|outside|away from|different from|somewhere other"
 
 
+WHETHER = r"\bwhether (?:or not )?(?!by\b|as\b|through\b|from\b|via\b)"
+
+
 def implicit_boolean(fact, text):
     """Truth value of a yes/no phrase that has no 'is true' or 'is false'."""
     if fact == "counterparty.is_new":
@@ -614,7 +622,8 @@ def leaf(text, quoted, lists, previous=None):
     # An aggregate without its window is not complete yet: the window follows after a comma.
     if window is None and has(
         rest,
-        r"\bnumber of\b(?! (?:(?:whole|full) )?(?:days|minutes))|\btotal\b|\bsum\b|\bhow many\b(?! (?:days|minutes))|\blargest\b|\bbiggest\b|\bhighest\b",
+        r"(?<!\bsequence )\bnumber of\b(?! (?:(?:whole|full|complete|calendar) )*(?:days|minutes))"
+        r"|\btotal\b|\bsum\b|\bhow many\b(?! (?:(?:whole|full|complete|calendar) )*(?:days|minutes))|\blargest\b|\bbiggest\b|\bhighest\b",
     ):
         return None
 
@@ -625,6 +634,8 @@ def leaf(text, quoted, lists, previous=None):
     if has(rest, r"\bismissing\b"):
         negative = has(rest, r"not ismissing|never ismissing")
         found = done("is_missing")
+        if found and has(rest, WHETHER) and found["fact"] not in BOOLEAN:
+            found["fact"] = UNDEFINED  # "whether the device is rooted": a yes/no property that the table does not have
         return {"not": found} if found and negative else found
 
     for op, pattern in (
@@ -684,6 +695,8 @@ def leaf(text, quoted, lists, previous=None):
         fact = subject_of(subject_text, window) or pronoun
         if fact == "event.geo":
             fact = "txn.geo_is_home"
+        if fact and fact not in BOOLEAN and has(rest, WHETHER):
+            fact = UNDEFINED
         return {"fact": fact, "op": op, "value": m[1] == "true"} if fact else None
     m = re.search(
         rf"\b{equals} (?:exactly )?(?:the (?:number|integer|value) )?{NUMBER}\b(?!-)",

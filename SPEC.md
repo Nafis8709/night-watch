@@ -38,6 +38,6 @@ Order: JSON object, envelope, known type, session exists, type fields, accounts.
 - A2 `reason_codes`: distinct reasons of all matched rules in evaluation order, without NONE unless nothing else remains. PS §8.2 says only "from the matched rules".
 - A3 Payload comparison is JSON equality over the whole event, including `received_at`.
 - A4 A `type` that is not a string is INVALID_FIELD; an unknown string is UNKNOWN_TYPE.
-- A5 An extra second is allowed on top of the gap timeout for requests already in flight.
+- A5 An extra second is allowed on top of the gap timeout for requests already in flight. Late copies come at least 4 s after the slot was given up (PS §6.2), so they still get 409 STALE_SEQ.
 - A6 A condition with a clear outcome but wording that matches nothing in the keyword table reads a missing fact (RL §1.4), so that rule never matches and the rest of the ruleset stays in force. The log names it. 422 is kept for texts without a recognisable outcome.
-- A7 Counts said for "this customer" where the table only has the same count per card or account use that keyword.
+- A7 Card payments are counted per card only. A count of card payments per customer or account is not in the table, so it is missing (RL §1.6, item 5). A customer owns one account, so counts of outgoing payments said for the customer use the account keyword.
