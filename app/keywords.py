@@ -186,10 +186,6 @@ def compute_fact(name, event, night):
     # counterparty.mins_since_beneficiary_add
     customer = event["customer"]["id"]
     for when, past in reversed(night.history):
-        if (
-            past["type"] == "BENEFICIARY_ADD"
-            and past["customer"]["id"] == customer
-            and past["beneficiary"]["account_id"] == payee
-        ):
+        if past["type"] == "BENEFICIARY_ADD" and past["customer"]["id"] == customer and past["beneficiary"]["account_id"] == payee:
             return (night.epoch(event) - when) // 60
     return None

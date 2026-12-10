@@ -7,7 +7,7 @@ words, then rebuild the nesting from "both", "either", "all of these", counts an
 import re
 from dataclasses import dataclass
 
-from app.compiler.phrases import ANY_TYPE, UNDEFINED, leaf, type_of
+from app.compiler.phrases import ANY_ENUM, ANY_TYPE, UNDEFINED, leaf, type_of
 
 
 class ParseError(Exception):
@@ -51,9 +51,7 @@ DECISION = re.compile(
     rf"\b(approve|hold|decline)(?:s|d)? (?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
     rf"(?:,? ?(?:as|with|for|under|and (?:treat|mark|record) it as) (?:an? |it as )?(?:case of |suspected )?({REASON}))?(?: for (?:the |our )?analysts?)?"
 )
-FREEZE = re.compile(
-    r"\bfreez(?:e|ing) (?:the|this|that|their) account\b(?: too| as well)?"
-)
+FREEZE = re.compile(r"\bfreez(?:e|ing) (?:the|this|that|their) account\b(?: too| as well)?")
 STOP = re.compile(
     r"\b(?:do|does|did)? ?(?:not|never) (?:\w+ )?(?:check|look at|evaluate)(?:ing)? any (?:further|more|other) rules?(?: after (?:that|this))?"
     r"|without checking any (?:further|more|other) rules?"
@@ -99,22 +97,19 @@ def take_outcome(text):
 
 # ---- normalisation -------------------------------------------------------------
 
-ITEM = r"(?:the (?:number|string|boolean|value) )?(?:q\d+|-?\d+|true|false)"
+ITEM = r"(?:the (?:number|string|boolean|value) )?(?:q\d+|-?\d+(?![\d-])|true|false)"
 SEP = r"(?:,? (?:or|and) |, ?)"
 
 
 class Text:
     def __init__(self, raw):
         self.quoted, self.lists = {}, {}
-        text = raw.translate(
-            str.maketrans(
-                {"“": '"', "”": '"', "’": "'", "‘": "'", "—": ", ", "–": "-", "\n": " "}
-            )
-        )
+        text = raw.translate(str.maketrans({"“": '"', "”": '"', "’": "'", "‘": "'", "—": ", ", "–": "-", "\n": " "}))
         text = re.sub(r'"([^"]*)"', self._quote, text).lower()
         for pattern, new in CONTRACTIONS:
             text = re.sub(pattern, new, text)
-        self.text = re.sub(r"\s+", " ", text).strip()
+        text = re.sub(r"\((?:\d|[a-h]|i{1,3}|iv|v)\)", " ", text)  # (1), (a): list numbering
+        self.text = re.sub(r"\s+([,;:.)?!])", r"\1", re.sub(r"\s+", " ", text)).strip().replace("?", ".").replace("!", ".")
 
     def _quote(self, m):
         name = f"q{len(self.quoted)}"
@@ -127,13 +122,11 @@ class Text:
         return name
 
     def split_items(self, text):
-        return [
-            i for i in re.split(r",? (?:or|and) |, ?", text.strip(" ,:")) if i.strip()
-        ]
+        return [i for i in re.split(r",? (?:or|and) |, ?", text.strip(" ,:")) if i.strip()]
 
 
 OF_THESE = r"(?: (?:these|the following|those|this list|this|the values?|the list))?(?: (?:\w+ )?(?:values?|words?|ones|places?|options|strings|numbers|categories|countries|texts?|phrases|list))?"
-PLAIN = r"(?:[a-z0-9+-]+(?: (?:family|payment|payments|cash-outs?|of sale|families|customers))?)"
+PLAIN = rf"(?:an? |the )?(?:{ANY_TYPE}|{ANY_ENUM})(?: customers?| famil(?:y|ies)| transfers?| payments?)?"
 
 
 def normalise(t):
@@ -170,9 +163,7 @@ def normalise(t):
         s,
     )
     s = re.sub(rf"\bnone {empty}", lambda m: f"noneof {t.new_list([])}", s)
-    s = re.sub(
-        rf"\b(?:any )?(?:one|any) {empty}", lambda m: f"oneof {t.new_list([])}", s
-    )
+    s = re.sub(rf"\b(?:any )?(?:one|any) {empty}", lambda m: f"oneof {t.new_list([])}", s)
 
     # Value lists.
     values = rf"({ITEM}(?:{SEP}{ITEM})*)"
@@ -197,22 +188,12 @@ def normalise(t):
         lambda m: f"oneof {t.new_list(t.split_items(m[1]))} ",
         s,
     )
-    plain = rf"({PLAIN}(?:(?:,? (?:or|and) |, ?)(?!the |it |they |this |their |its |there |q\d|either |both |any |all )(?:an? )?{PLAIN})*)"
+    plain = rf"({PLAIN}(?:{SEP}{PLAIN})*)"
 
     def plain_list(kind):
         def build(m):
             words = t.split_items(m[1])
-            if all(
-                any(
-                    re.search(rf"(?<![\w-])(?:{p})(?![\w-])", w)
-                    for ps in ALL_ENUMS
-                    for _, p in ps
-                )
-                or type_of(w)
-                for w in words
-            ):
-                return f"{kind} {t.new_list(words)} "
-            return m[0]
+            return f"{kind} {t.new_list(words)} "
 
         return build
 
@@ -221,9 +202,7 @@ def normalise(t):
 
     # Groups of event types: "(transfers, MFS cash-outs, card payments or bill payments)".
     kind = rf"(?:an? |the |any )?(?:earlier |previous )?(?:{ANY_TYPE})"
-    s = re.sub(
-        rf"\(? ?\b({kind}(?:(?:,? (?:or|and) |, ?){kind})+)\b ?\)?", join_types, s
-    )
+    s = re.sub(rf"\(? ?\b({kind}(?:(?:,? (?:or|and) |, ?){kind})+)\b ?\)?", join_types, s)
     s = re.sub(r"\boutgoing payments?,? (types(?:_[a-z]+)+),?", r"\1", s)
 
     # Boundaries, so that "or more" is not read as a connecting word.
@@ -242,19 +221,12 @@ def normalise(t):
 
 
 def join_types(m):
-    parts = [
-        re.sub(r"^(?:an? |the |any )?(?:earlier |previous )?", "", p)
-        for p in re.split(r",? (?:or|and) |, ?", m[1])
-    ]
+    parts = [re.sub(r"^(?:an? |the |any )?(?:earlier |previous )?", "", p) for p in re.split(r",? (?:or|and) |, ?", m[1])]
     codes = [type_of(p) for p in parts]
     if None in codes:
         return m[0]
     return " types_" + "_".join(c.lower().replace("_", "") for c in codes) + " "
 
-
-from app.compiler.phrases import ENUMS  # noqa: E402
-
-ALL_ENUMS = list(ENUMS.values())
 
 # ---- cutting into tokens ---------------------------------------------------------
 
@@ -290,17 +262,10 @@ def tokenize(s):
         if words:
             tokens.append(Token("words", words))
         at = m.end()
-        kind = (
-            m.lastgroup
-            if m.lastgroup
-            in ("not", "empty", "any", "all", "either", "both", "and", "or", "sep")
-            else None
-        )
+        kind = m.lastgroup if m.lastgroup in ("not", "empty", "any", "all", "either", "both", "and", "or", "sep") else None
         kind = kind or next(k for k in ("any", "all") if m[k])
         if kind == "empty":
-            tokens.append(
-                Token("leaf", {"all": []} if m[0] == "emptyall" else {"any": []})
-            )
+            tokens.append(Token("leaf", {"all": []} if m[0] == "emptyall" else {"any": []}))
         elif kind in ("any", "all"):
             names = ("anyn", "anyn2") if kind == "any" else ("alln", "alln2", "alln3")
             n = next((m[g] for g in names if m[g]), None)
@@ -316,7 +281,7 @@ LEADING = re.compile(
     r"^(?:if|when|whenever|where|then|that|also|so|in case|provided(?: that)?|as long as|for|should|given(?: that)?|while|the moment|any time|anytime|every time)\b "
 )
 FILLER = re.compile(
-    r"^(?:also|that|then|if|when|whenever|once|the|a|it|is|as|so|for|this|case|any|event|rule|matches|together|true|met|things?|conditions?|all|of|these|happens?)(?: (?:also|that|then|if|when|whenever|once|the|a|it|is|as|so|for|this|case|any|event|rule|matches|together|true|met|things?|conditions?|all|of|these|happens?))*$"
+    r"^(?:also|that|then|if|when|whenever|once|the|a|it|is|as|so|for|this|case|any|event|rule|matches|together|true|met|things?|conditions?|all|of|these|happens?)(?: (?:being|whole|statement|must|be|are|both|here|enough|also|that|then|if|when|whenever|once|the|a|it|is|as|so|for|this|case|any|event|rule|matches|together|true|met|things?|conditions?|all|of|these|happens?))*$"
 )
 MODIFIER = re.compile(
     r"\b(?:count|includ|exclud)\w*\b|\bthis one (?:too|as well)\b|\bminutes? before\b|\blast \d+ minutes\b|\bwindow\b|\bignoring\b|\bnot counted\b"
@@ -351,18 +316,9 @@ def find_leaves(tokens, t):
             j = end + 1
             while j + 1 < len(tokens) + 1 and j < len(tokens):
                 k = j
-                while (
-                    k < len(tokens)
-                    and tokens[k].kind == "sep"
-                    and tokens[k].value in ",()"
-                ):
+                while k < len(tokens) and tokens[k].kind == "sep" and tokens[k].value in ",()":
                     k += 1
-                if (
-                    k == j
-                    or k >= len(tokens)
-                    or tokens[k].kind != "words"
-                    or not MODIFIER.search(tokens[k].value)
-                ):
+                if k == j or k >= len(tokens) or tokens[k].kind != "words" or not MODIFIER.search(tokens[k].value):
                     break
                 if leaf(tokens[k].value, t.quoted, t.lists):
                     break
@@ -379,9 +335,7 @@ def find_leaves(tokens, t):
         if alone:  # complete, but about something the table does not define
             out.append(Token("leaf", alone))
             doubts += 1
-        elif re.search(
-            r"\d|\bismissing\b|\b(?:true|false)\b", words
-        ) and not FILLER.match(words):
+        elif re.search(r"\d|\bismissing\b|\b(?:true|false)\b", words) and not FILLER.match(words):
             out.append(Token("leaf", {"fact": UNDEFINED, "op": "eq", "value": None}))
             doubts += 1
         elif len(words.split()) > 3 and not FILLER.match(words):
@@ -448,18 +402,8 @@ class Nesting:
         while True:
             awaiting = not closed
             item = self.term(
-                outer_or
-                or (
-                    word == "or"
-                    and awaiting
-                    and (not items or count is None or len(items) + 1 < count)
-                ),
-                outer_and
-                or (
-                    word == "and"
-                    and awaiting
-                    and (not items or count is None or len(items) + 1 < count)
-                ),
+                outer_or or (word == "or" and awaiting and (not items or count is None or len(items) + 1 < count)),
+                outer_and or (word == "and" and awaiting and (not items or count is None or len(items) + 1 < count)),
             )
             if item is None:
                 break
@@ -496,9 +440,7 @@ class Nesting:
             items.append(item)
         if not items:
             raise ParseError("no condition")
-        return (
-            items[0] if len(items) == 1 else {"any" if word == "or" else "all": items}
-        )
+        return items[0] if len(items) == 1 else {"any" if word == "or" else "all": items}
 
 
 def tidy(cond):

@@ -103,6 +103,8 @@ ENUMS = {
     "event.verdict": [("FRAUD", r"fraud"), ("LEGIT", r"legit(?:imate)?")],
 }
 
+ANY_ENUM = "|".join(p for field, pairs in ENUMS.items() if field != "event.verdict" for _, p in pairs)
+
 
 def enum_value(field, text):
     for value, pattern in ENUMS.get(field, []):
@@ -218,19 +220,10 @@ def same_key(text, field):
 
 def pick(agg, types, window, key=None, where=None, current=None):
     """The feature that fits, or UNDEFINED. Unsaid properties only break ties."""
-    found = [
-        (n, f)
-        for n, f in FEATURES.items()
-        if f.agg == agg
-        and set(f.types) == types
-        and f.window == window
-        and f.where == where
-    ]
+    found = [(n, f) for n, f in FEATURES.items() if f.agg == agg and set(f.types) == types and f.window == window and f.where == where]
     for attribute, wanted in (("key", key), ("current", current)):
         if len(found) > 1 and wanted is not None:
-            found = [
-                (n, f) for n, f in found if getattr(f, attribute) == wanted
-            ] or found
+            found = [(n, f) for n, f in found if getattr(f, attribute) == wanted] or found
     return found[0][0] if found else UNDEFINED
 
 
@@ -280,9 +273,7 @@ def history_subject(text, window):
             current,
         )
     if failed:
-        return pick(
-            "count", {"LOGIN"}, window, same_key(text, None) or "customer.id", "failed"
-        )
+        return pick("count", {"LOGIN"}, window, same_key(text, None) or "customer.id", "failed")
     where = None
     if types == {"TRANSFER", "MFS_CASHOUT"}:
         where = "big" if has(text, r"\b10000\b") else None
@@ -301,9 +292,7 @@ def last_value_subject(text):
         return None
     if has(text, r"\bmemo|\bnote\b"):
         return "f.last_out_memo" if "MFS_CASHOUT" in types_in(text) else "f.last_memo"
-    if has(text, r"\breset\b") and has(
-        text, r"method|how|\bway\b|\bby\b|through|\bvia\b|done"
-    ):
+    if has(text, r"\breset\b") and has(text, r"method|how|\bway\b|\bby\b|through|\bvia\b|done"):
         return "f.last_reset_method"
     if has(text, r"device") and has(text, r"chang|moved|switch|new device"):
         return "f.new_device"
@@ -314,9 +303,7 @@ def since_subject(text):
     """Minutes since the latest event of some kind."""
     if has(text, r"\bsim\b"):
         return "f.mins_since_sim_swap"
-    if has(
-        text, r"beneficiar|(?:add|sav)(?:ed|ing)\b.*\bpayee|payee.*\b(?:added|saved)"
-    ):
+    if has(text, r"beneficiar|(?:add|sav)(?:ed|ing)\b.*\bpayee|payee.*\b(?:added|saved)"):
         return "counterparty.mins_since_beneficiary_add"
     if has(text, r"\bpassword\b|\breset\b"):
         return "f.mins_since_reset"
@@ -332,9 +319,29 @@ def since_subject(text):
     return UNDEFINED
 
 
+# Fields that money-out events never carry. At rule time they are always missing.
+ONLY_ON_OTHER_EVENTS = [
+    ("event.beneficiary.account_id", r"beneficiary add.*|saved (?:as a )?payee|payee saved|saved as a payee"),
+    ("event.old_device_id", r"device before (?:the|this) (?:device )?change|\bold device"),
+    ("event.new_device_id", r"device after (?:the|this) (?:device )?change"),
+    ("event.ref_seq", r"sequence number|\bseq\b"),
+    ("event.verdict", r"verdict"),
+    ("event.source_country", r"remittance"),
+    ("event.source", r"\bsalary\b"),
+    ("event.method", r"\breset\b"),
+    ("event.success", r"log(?:ged)?[- ]?in\b.*(?:work|succe)|success of (?:the|this) login"),
+]
+OWNED = r"(?:device|customer|payee|merchant|account|card|agent)'?s? (?:own )?(?:trust|risk|occupation|job|profession|reputation|credit|nationality|income|gender|phone|email|ip|rating|kyc|score|employer|marital|education|browser|operating)"
+
+
 def field_subject(text):
     """An event field or a built-in fact. Order matters: the most specific wording comes first."""
+    for field, pattern in ONLY_ON_OTHER_EVENTS:
+        if has(text, pattern):
+            return field
     payee = r"\bpayee|\brecipient|\breceiver|receiving account|\bcounterparty"
+    if has(text, OWNED):
+        return UNDEFINED
     if has(text, r"percent|%|share of|times 100|multiplied by 100|x 100|proportion"):
         return "txn.amount_pct_of_monthly_avg"
     if has(
@@ -351,16 +358,13 @@ def field_subject(text):
         return "txn.hour"
     if has(text, r"confirmed") and has(text, r"fraud"):
         return "counterparty.confirmed_fraud"
-    if has(text, r"days?") and has(
-        text, r"first (?:ever )?(?:paid|payment|sent|transfer|pay)|first time"
-    ):
+    if has(text, r"days?") and has(text, r"first (?:ever )?(?:paid|payment|sent|transfer|pay)|first time"):
         return "counterparty.first_seen_days"
     if has(text, r"\bdate\b") and has(text, r"first"):
         return "event.counterparty.first_seen"
     if has(
         text,
-        r"never (?:\w+ ){0,3}(?:paid|sent|transferred|pay)|not (?:\w+ ){0,2}paid (?:\w+ ){0,3}before|\bnew\b.*"
-        + f"(?:{payee})",
+        r"never (?:\w+ ){0,3}(?:paid|sent|transferred|pay)|not (?:\w+ ){0,2}paid (?:\w+ ){0,3}before|\bnew\b.*" + f"(?:{payee})",
         f"(?:{payee})" + r".*\b(?:is|was|being) (?:\w+ )?new\b",
         r"first[- ]time payee|paid before|brand[- ]new|first time (?:they|the customer|this customer)",
     ):
@@ -382,9 +386,7 @@ def field_subject(text):
         if has(text, r"categor|sells?|kind|type|sort"):
             return "event.merchant.category"
         return "event.merchant.id"
-    if has(text, r"\bbill(?:er)?s?\b") and (
-        has(text, r"categor|kind|type|sort|what") or has(text, r"\bq\d|\blist\d")
-    ):
+    if has(text, r"\bbill(?:er)?s?\b") and (has(text, r"categor|kind|type|sort|what") or has(text, r"\bq\d|\blist\d")):
         return "event.biller_category"
     if has(text, r"\bagent\b"):
         return "event.agent_id"
@@ -394,11 +396,9 @@ def field_subject(text):
         if has(text, r"\bname|\bcalled\b"):
             return "event.counterparty.name"
         return "event.counterparty.account_id"
-    home = (
-        r"\bhome\b|\busual(?:ly)? (?:city|place|district|location|area|town|geo)|usual"
-    )
+    home = r"\bhome\b|\busual(?:ly)? (?:city|place|district|location|area|town|geo)|usual"
     if has(text, home):
-        if has(text, r"\bq\d|\blist\d") and not has(text, r"\btrue\b|\bfalse\b"):
+        if has(text, r"\bq\d|\blist\d") and not has(text, r"\btrue\b|\bfalse\b|\bwhether\b"):
             return "event.customer.home_geo"
         return "txn.geo_is_home"
     if has(text, r"\bsegment\b"):
@@ -412,11 +412,7 @@ def field_subject(text):
         return "event.entry_mode"
     if has(text, r"\bdevice\b"):
         return "event.device_id"
-    if (
-        has(text, r"\bcard\b")
-        and has(text, r"\bq\d|\blist\d")
-        and not has(text, r"type|kind")
-    ):
+    if has(text, r"\bcard\b") and has(text, r"\bq\d|\blist\d") and not has(text, r"type|kind"):
         return "event.card_id"
     if has(
         text,
@@ -430,6 +426,8 @@ def field_subject(text):
         r"\bmade (?:from|in|at)\b|\bwhere\b|\bplace\b|\bcity\b|\bdistrict\b|\blocation\b|comes? from|coming from",
     ):
         return "event.geo"
+    if has(text, r"own account|customer's account\b"):
+        return "event.account_id"
     if has(
         text,
         r"customer (?:id|number|identifier)|\bcustomer\b.*\bq\d|\bcustomer\b.*\blist\d",
@@ -468,9 +466,7 @@ def subject_of(text, window):
         return UNDEFINED
     if window is not None:
         return history_subject(text, window)
-    latest = last_value_subject(text)
-    if latest:
-        return latest
+
     ago = has(
         text,
         r"minutes? ago|minutes? (?:have |had |has )?(?:\w+ )?(?:passed |gone by |elapsed )?since|since .*minutes?|minutes? (?:earlier|old)|how (?:long|many minutes)|minutes?.*\bsince\b|minutes? (?:passed|went by|elapsed)|time since",
@@ -479,6 +475,9 @@ def subject_of(text, window):
         found = since_subject(text)
         if found != UNDEFINED or ago:
             return found
+    latest = last_value_subject(text)
+    if latest:
+        return latest
     field = field_subject(text)
     if field in (
         None,
@@ -524,6 +523,16 @@ def leaf(text, quoted, lists):
         if fact is None:
             return None
         return {"fact": fact, "op": op, "value": value}
+
+    # An aggregate without its window is not complete yet: the window follows after a comma.
+    if window is None and has(
+        rest, r"\bnumber of\b(?! (?:days|minutes))|\btotal\b|\bsum\b|\bhow many\b(?! (?:days|minutes))|\blargest\b|\bbiggest\b|\bhighest\b"
+    ):
+        return None
+
+    m = re.search(r"\b(?:(not) )?(?:equal(?:s)?(?: to)?|is|other than) null\b", rest)
+    if m and not has(rest, r"\bismissing\b"):
+        return done("neq" if m[1] or has(rest, r"other than null") else "eq", None)
 
     if has(rest, r"\bismissing\b"):
         negative = has(rest, r"not ismissing|never ismissing")
@@ -613,21 +622,17 @@ def leaf(text, quoted, lists):
             )
             or field != "event.customer.segment"
         ):
-            if (
-                field == "event.rail"
-                and value == "INTERNAL"
-                and not has(rest, r"internal|transfer|rail|sent|bank")
-            ):
+            if field == "event.rail" and value == "INTERNAL" and not has(rest, r"internal|transfer|rail|sent|bank"):
                 continue
             return plain_enum(field, value, rest, op)
+    if fact in {f for f, _ in ONLY_ON_OTHER_EVENTS}:
+        return {"fact": fact, "op": op, "value": None}
     kinds = types_in(rest)
     if len(kinds) == 1 and fact in (None, "event.type", "event.account_id"):
         return plain_enum("event.type", kinds.pop(), rest, op)
     if len(kinds) > 1 and fact in (None, "event.type"):
         order = re.search(r"types((?:_[a-z]+)+)", rest)
-        names = (
-            [TYPE_CODES[c] for c in order[1][1:].split("_")] if order else sorted(kinds)
-        )
+        names = [TYPE_CODES[c] for c in order[1][1:].split("_")] if order else sorted(kinds)
         return {"fact": "event.type", "op": "in", "value": names}
     return None
 

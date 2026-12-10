@@ -8,7 +8,10 @@ import sys
 from pathlib import Path
 
 from app.compiler.parser import ParseError, parse_rule, tidy
+from app.compiler.phrases import ONLY_ON_OTHER_EVENTS
 from app.keywords import KEYWORDS
+
+ALWAYS_MISSING = {f for f, _ in ONLY_ON_OTHER_EVENTS} | {"event.beneficiary.bank", "event.beneficiary.name"}
 
 HERE = Path(__file__).parent
 
@@ -19,7 +22,7 @@ def canonical(cond):
         return ("not", canonical(cond["not"]))
     if "fact" in cond:
         fact, op, value = cond["fact"], cond["op"], cond.get("value")
-        if fact not in KEYWORDS:
+        if fact not in KEYWORDS or fact in ALWAYS_MISSING:
             return ("missing", op == "is_missing")  # always the same truth value
         if op == "is_missing":
             value = None
@@ -35,10 +38,25 @@ def same(expected, got):
     then, other = expected["then"], got["then"]
     return (
         canonical(tidy(expected["when"])) == canonical(tidy(got["when"]))
-        and (then["decision"], then["reason"], bool(then.get("freeze")))
-        == (other["decision"], other["reason"], other["freeze"])
+        and (then["decision"], then["reason"], bool(then.get("freeze"))) == (other["decision"], other["reason"], other["freeze"])
         and expected["stop"] == got["stop"]
     )
+
+
+def brief(rule):
+    if isinstance(rule, str):
+        return rule
+
+    def say(c):
+        if "not" in c:
+            return f"NOT {say(c['not'])}"
+        if "fact" in c:
+            return f"{c['fact']} {c['op']} {json.dumps(c.get('value'), ensure_ascii=False)}"
+        kind = "all" if "all" in c else "any"
+        return f"{kind}({'; '.join(map(say, c[kind]))})"
+
+    then = rule["then"]
+    return f"{say(rule['when'])} => {then['decision']} {then['reason']} freeze={bool(then.get('freeze'))} stop={rule['stop']}"
 
 
 def run(path):
@@ -65,23 +83,14 @@ def main():
     args = sys.argv[1:]
     show = int(args.pop(args.index("-v") + 1)) if "-v" in args else 0
     skip = int(args.pop(args.index("-s") + 1)) if "-s" in args else 0
-    paths = [a for a in args if not a.startswith("-")] or sorted(
-        HERE.glob("corpus_*.jsonl")
-    )
+    paths = [a for a in args if not a.startswith("-")] or sorted(HERE.glob("corpus_*.jsonl"))
     for path in paths:
         rows, failures, doubted_ok, sure_wrong = run(path)
-        print(
-            f"{Path(path).name}: {rows - len(failures)}/{rows} correct, {doubted_ok} correct but doubted, {sure_wrong} wrong without doubt"
-        )
+        print(f"{Path(path).name}: {rows - len(failures)}/{rows} correct, {doubted_ok} correct but doubted, {sure_wrong} wrong without doubt")
         for number, rule, got, doubts in failures[skip : skip + show]:
             print(f"\n#{number} doubts={doubts}\n  TEXT {rule['text']}")
-            print(
-                "  WANT",
-                json.dumps(
-                    {k: rule[k] for k in ("when", "then", "stop")}, ensure_ascii=False
-                ),
-            )
-            print("  GOT ", json.dumps(got, ensure_ascii=False))
+            print("  WANT", brief(rule))
+            print("  GOT ", brief(got))
 
 
 if __name__ == "__main__":

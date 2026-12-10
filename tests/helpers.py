@@ -14,9 +14,7 @@ def client():
         return httpx.AsyncClient(base_url=BASE_URL, timeout=20)
     from app.main import app
 
-    return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test", timeout=20
-    )
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test", timeout=20)
 
 
 def send_all(batches, stagger=0.02):
@@ -39,17 +37,8 @@ def send_all(batches, stagger=0.02):
                 if isinstance(batch, (int, float)):
                     await asyncio.sleep(batch)
                     continue
-                batch = [
-                    e
-                    if isinstance(e, bytes)
-                    else {"session_id": sid}
-                    | e
-                    | {"session_id": e.get("session_id_raw", sid)}
-                    for e in batch
-                ]
-                results += await asyncio.gather(
-                    *(one(e, i * stagger) for i, e in enumerate(batch))
-                )
+                batch = [e if isinstance(e, bytes) else {"session_id": sid} | e | {"session_id": e.get("session_id_raw", sid)} for e in batch]
+                results += await asyncio.gather(*(one(e, i * stagger) for i, e in enumerate(batch)))
         return results
 
     return asyncio.run(go())
@@ -87,17 +76,12 @@ def ruleset(*rules, decision="APPROVE"):
     return {
         "version": "R-1",
         "default": {"decision": decision, "reason": "NONE"},
-        "rules": [
-            {"id": i, "priority": p, "enabled": True, "text": t} for i, p, t in rules
-        ],
+        "rules": [{"id": i, "priority": p, "enabled": True, "text": t} for i, p, t in rules],
     }
 
 
 def start(*rules, capacity=5, balances=(100000, 100000, 100000), gap=1500):
-    accounts = [
-        {"account_id": f"A-{n}", "customer_id": f"C-{n}", "balance": b}
-        for n, b in enumerate(balances, 1)
-    ]
+    accounts = [{"account_id": f"A-{n}", "customer_id": f"C-{n}", "balance": b} for n, b in enumerate(balances, 1)]
     config = {
         "night_start": ts(0),
         "night_end": ts(360),
