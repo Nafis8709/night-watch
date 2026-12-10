@@ -4,7 +4,7 @@ from collections import Counter
 from operator import ge, gt, le, lt
 from unicodedata import normalize
 
-from qa.oracle.features import BUILTINS, FEATURES, fact, timestamp
+from qa.oracle.features import BUILTINS, FEATURES, MONEY, MONEY_IN, fact, timestamp
 
 NUMERIC = {"gt": gt, "gte": ge, "lt": lt, "lte": le}
 
@@ -76,7 +76,7 @@ class Night:
             self.rules = rules
         elif kind == "ANALYST_VERDICT":
             self.verdict(event)
-        elif "amount" in event:
+        elif kind in MONEY:
             result = self.money(event)
         self.events.append(event)
         self.index[event["seq"]] = event
@@ -120,7 +120,7 @@ class Night:
 
     def money(self, event):
         source, amount = event["account_id"], event["amount"]
-        if event["type"] in ("SALARY_CREDIT", "REMITTANCE_IN"):
+        if event["type"] in MONEY_IN:
             self.available[source] += amount
             return body("APPROVE") | {"balance_after": self.available[source]}
         if source in self.frozen:

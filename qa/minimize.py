@@ -7,7 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from qa.generators.scenario import delivery
-from qa.http import client, dump, run_case
+from qa.http import client, dump, json_value, run_case
 from qa.oracle.model import Night
 
 
@@ -37,8 +37,8 @@ async def reduce(case, target, field):
         raise ValueError("use a sequential fixture without invalid deliveries")
     rows = [batch[0] for batch in case["batches"]]
     sequences = [row["event"]["seq"] for row in rows]
-    if sorted(set(sequences)) != sequences or target not in sequences:
-        raise ValueError("use a strictly increasing sequence and an existing target")
+    if sequences != list(range(1, len(rows) + 1)) or target not in sequences:
+        raise ValueError("use a contiguous sequence starting at 1 and an existing target")
     removed = {case_key: case_value for case_key, case_value in case.items() if case_key not in ("mismatches",)}
     async with client() as api:
 
@@ -51,15 +51,27 @@ async def reduce(case, target, field):
         probe, result = await check(rows)
         if field not in result["differences"]:
             raise ValueError(f"{field} mismatch did not reproduce")
+        expected_field = json_value(result["expected"]["body"].get(field))
+        original_statuses = result["expected"]["status"], result["actual"]["status"]
         changed = True
         while changed:
             changed = False
             for row in rows[1:-1]:
                 if row["event"]["seq"] == target:
                     continue
+                if any(
+                    candidate["event"]["type"] == "ANALYST_VERDICT"
+                    and candidate["event"]["ref_seq"] == row["event"]["seq"] < candidate["event"]["seq"]
+                    for candidate in rows
+                ):
+                    continue
                 trial = [candidate for candidate in rows if candidate is not row]
                 reduced, new_result = await check(trial)
-                if field in new_result["differences"]:
+                if (
+                    field in new_result["differences"]
+                    and expected_field == json_value(new_result["expected"]["body"].get(field))
+                    and original_statuses == (new_result["expected"]["status"], new_result["actual"]["status"])
+                ):
                     rows, probe, result = trial, reduced, new_result
                     changed = True
                     break

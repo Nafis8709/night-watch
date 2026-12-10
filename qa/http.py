@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+from tempfile import gettempdir
 from time import perf_counter
 from uuid import uuid4
 
@@ -14,6 +15,8 @@ from qa.oracle.features import BUILTINS, FEATURES
 ROOT = Path(__file__).resolve().parent
 OFFICIAL = ROOT.parent.parent / "RUET_AI_Hackathon/spec/Night_Watch_Night_0.json"
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8765")
+ARTIFACTS = Path(os.getenv("QA_ARTIFACTS", str(Path(gettempdir()) / "night-watch-qa")))
+FACT_KEYS = BUILTINS | {f"f.{name}" for name in FEATURES}
 
 
 def client(timeout=8):
@@ -32,10 +35,14 @@ def response(status, body):
 async def post(api, event, delay=0):
     await asyncio.sleep(delay)
     started = perf_counter()
-    if isinstance(event, str):
-        reply = await api.post("/decide", content=event, headers={"content-type": "application/json"})
-    else:
-        reply = await api.post("/decide", json=event)
+    try:
+        async with asyncio.timeout(8):
+            if isinstance(event, str):
+                reply = await api.post("/decide", content=event, headers={"content-type": "application/json"})
+            else:
+                reply = await api.post("/decide", json=event)
+    except TimeoutError as exc:
+        raise httpx.ReadTimeout("whole-request deadline exceeded") from exc
     try:
         body = reply.json()
     except ValueError:
@@ -45,6 +52,11 @@ async def post(api, event, delay=0):
 
 def new_session():
     return "qa-" + uuid4().hex
+
+
+def json_value(value):
+    # Preserve JSON distinctions such as true versus 1 in both graded and replayed fields.
+    return json.dumps(value, sort_keys=True)
 
 
 def differences(expected, actual):
@@ -65,11 +77,9 @@ def differences(expected, actual):
         if key == "facts" and isinstance(actual_value, dict):
             # Unknown keywords may be omitted or echoed as null (RL §1.6, PS §8.2).
             actual_value = {
-                name: value
-                for name, value in actual_value.items()
-                if value is not None or name in BUILTINS or name.startswith("event.") or name in {f"f.{f}" for f in FEATURES}
+                name: value for name, value in actual_value.items() if value is not None or name in FACT_KEYS or name.startswith("event.")
             }
-        if json.dumps(actual_value, sort_keys=True) != json.dumps(want.get(key, default), sort_keys=True):
+        if json_value(actual_value) != json_value(want.get(key, default)):
             fields.append(key)
     if "balance_after" in want and (not isinstance(got.get("explanation"), str) or not got["explanation"].strip()):
         fields.append("explanation")
@@ -88,18 +98,24 @@ async def run_case(api, case, session_id=None):
             if isinstance(event, dict) and "session_id" in event and not delivery.get("foreign_session"):
                 event = event | {"session_id": session_id}
             jobs.append(post(api, event, delivery.get("delay", 0)))
-        replies = await asyncio.gather(*jobs)
+        replies = await asyncio.gather(*jobs, return_exceptions=True)
         for delivery, actual in zip(batch, replies, strict=True):
             expected = delivery["expected"]
-            fields = differences(expected, actual)
-            if isinstance(delivery["event"], dict) and expected["status"] in (200, 422):
-                key = json.dumps(delivery["event"], sort_keys=True)
-                answer = response(actual["status"], actual["body"])
-                if seen.setdefault(key, answer) != answer:
-                    fields.append("exact duplicate response")
-            lower, upper = delivery.get("seconds_min", 0), delivery.get("seconds_max", 8)
-            if not lower <= actual["seconds"] <= upper:
-                fields.append("latency")
+            if isinstance(actual, httpx.RequestError):
+                fields = ["timeout" if isinstance(actual, httpx.TimeoutException) else "transport error"]
+                actual = {"status": None, "body": None, "error": str(actual)}
+            elif isinstance(actual, BaseException):
+                raise actual
+            else:
+                fields = differences(expected, actual)
+                if isinstance(delivery["event"], dict) and expected["status"] in (200, 422):
+                    key = json_value(delivery["event"])
+                    answer = json_value(response(actual["status"], actual["body"]))
+                    if seen.setdefault(key, answer) != answer:
+                        fields.append("exact duplicate response")
+                lower, upper = delivery.get("seconds_min", 0), delivery.get("seconds_max", 8)
+                if not lower <= actual["seconds"] <= upper:
+                    fields.append("latency")
             observations.append(
                 {
                     "seq": delivery["event"].get("seq") if isinstance(delivery["event"], dict) else None,

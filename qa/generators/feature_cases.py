@@ -66,8 +66,12 @@ def feature_case(name):
             fields["success"] = True
         if previous == "TRANSFER" and name in ("last_memo", "last_out_memo") and offset < 1:
             fields["memo"] = "first"
-        # Amounts distinguish outside/max, inside and current, including a filtered device payment.
+        # Put disqualifying rows inside the window so a dropped filter changes the fact.
         amount = (30000 if offset == -1 else 10000) if name == "dev_big_60m" else (99 if offset == -1 else 50)
+        if name == "small_card_10m":
+            amount = {-1: 99, 0: 100, 1: 101}[offset]
+        if name == "out_new_sum_90m" and offset == 1:
+            fields["counterparty"] = {"account_id": "X-2", "bank": "Bank", "name": "Payee", "first_seen": "2026-12-09"}
         s.add(event(seq, previous, start + offset, amount=amount, **fields))
     if key != "counterparty.account_id":
         fields = {}
@@ -85,8 +89,37 @@ def feature_case(name):
     else:
         ast = leaf("f." + name, "gte", 1)
     ast["phrase"] = PHRASES[name]
-    s.update(6, ruleset(rule(ast)), target - 2)
-    s.add(event(7, current, target, amount=51, received_at=ts(target + 1), **({"agent_id": "Agent-2"} if current == "MFS_CASHOUT" else {})))
+    extras = []
+    if name in ("dev_fail_30m", "dev_people_60m"):
+        extras.append(event(6, "LOGIN", start + 3, n=2, success=False))
+        extras.append(event(7, "LOGIN", start + 4, device_id="D-other", success=False))
+    if name.startswith("failed_") or name == "mins_since_fail":
+        extras.append(event(6, "LOGIN", start + 3, success=True))
+    if name == "mins_since_login":
+        extras.append(event(6, "LOGIN", start + 3, success=False))
+    if name == "dev_big_60m":
+        extras.append(event(6, "TRANSFER", start + 3, amount=9999))
+        extras.append(event(7, "MFS_CASHOUT", start + 4, amount=10000, device_id="D-1"))
+    if name == "cust_amt_60m":
+        extras.append(event(6, "LOGIN", start + 3, amount=500))
+    if name == "last_out_memo":
+        extras.append(event(6, "MFS_CASHOUT", start + 3, memo="cash-out memo"))
+    for row in extras:
+        s.add(row)
+    update = 6 + len(extras)
+    s.update(update, ruleset(rule(ast)), target - 2)
+    actor = 3 if key == "counterparty.account_id" else 1
+    s.add(
+        event(
+            update + 1,
+            current,
+            target,
+            n=actor,
+            amount=51,
+            received_at=ts(target + 1),
+            **({"agent_id": "Agent-2"} if current == "MFS_CASHOUT" else {}),
+        )
+    )
     # Probe absence on a non-card/non-transfer event as well as the applicable value.
-    s.add(event(8, "BILL_PAY", target + 1, n=3))
-    return s.end(9, target + 2)
+    s.add(event(update + 2, "BILL_PAY", target + 1, n=3))
+    return s.end(update + 3, target + 2)

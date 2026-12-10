@@ -13,7 +13,7 @@ import httpx
 
 from qa.generators.rules import leaf, rule, ruleset, wire
 from qa.generators.scenario import Scenario, envelope, event
-from qa.http import BASE_URL, ROOT, client, dump, new_session, post
+from qa.http import ARTIFACTS, BASE_URL, client, dump, new_session, post
 
 METRIC = "f.out_count_30m"
 SPOKEN = (
@@ -151,7 +151,7 @@ def main():
     parser.add_argument("--sessions", nargs="+", type=int, default=[1, 30, 150])
     parser.add_argument("--width", type=int, default=30)
     parser.add_argument("--pid", type=int)
-    parser.add_argument("--output", type=Path, default=ROOT / "benchmarks/results.json")
+    parser.add_argument("--output", type=Path, default=ARTIFACTS / "benchmark-results.json")
     args = parser.parse_args()
     if urlparse(BASE_URL).hostname not in ("127.0.0.1", "::1", "localhost"):
         parser.error("stress runs require localhost")

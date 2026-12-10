@@ -4,6 +4,7 @@ import pytest
 from hypothesis import HealthCheck, given, seed, settings
 from hypothesis import strategies as st
 
+from qa.generators.interactions import reserved_internal_trace
 from qa.generators.scenario import Scenario, event
 from qa.generators.synthetic import generate
 from qa.http import dump
@@ -46,3 +47,10 @@ def test_long_history():
     s.update(1002, ruleset(rule(ast)), 1002)
     s.add(event(1003, "TRANSFER", 1003))
     assert_case(s.end(1004, 1004))
+
+
+@pytest.mark.parametrize("seed_value", [41, 81, 113])
+def test_reserved_internal_trace(seed_value):
+    case = reserved_internal_trace(seed_value)
+    dump(ARTIFACTS / "generated" / f"{case['name']}.json", case)
+    assert_case(case)

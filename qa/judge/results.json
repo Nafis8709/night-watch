@@ -1,0 +1,127 @@
+{
+  "revision": "bc14ee6",
+  "mixed": {
+    "settings": {
+      "seed": 20261210,
+      "generated_nights": 1000,
+      "curated": true,
+      "wave_limit": 30,
+      "profile": "mixed"
+    },
+    "target": "http://127.0.0.1:8772",
+    "totals": {
+      "nights": 1142,
+      "deliveries": 25630,
+      "differing_deliveries": 0,
+      "nights_with_differences": 0
+    },
+    "families": {
+      "official": {
+        "nights": 1,
+        "deliveries": 7,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "contract": {
+        "nights": 89,
+        "deliveries": 400,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "history-keyword": {
+        "nights": 49,
+        "deliveries": 456,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "delivery": {
+        "nights": 3,
+        "deliveries": 45,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "mixed_pressure": {
+        "nights": 112,
+        "deliveries": 2688,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "grouped_payee": {
+        "nights": 111,
+        "deliveries": 777,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "card_boundary": {
+        "nights": 111,
+        "deliveries": 999,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "reserved_internal_trace": {
+        "nights": 111,
+        "deliveries": 1554,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      },
+      "random": {
+        "nights": 555,
+        "deliveries": 18704,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      }
+    },
+    "http_statuses": {
+      "200": 25383,
+      "400": 132,
+      "409": 115
+    },
+    "differences": {},
+    "first_mismatch_signatures": {},
+    "elapsed_seconds": 45.148
+  },
+  "rule_edges": {
+    "settings": {
+      "seed": 20261210,
+      "generated_nights": 120,
+      "curated": false,
+      "profile": "rule-edges",
+      "wave_limit": 30
+    },
+    "target": "http://127.0.0.1:8772",
+    "totals": {
+      "nights": 120,
+      "deliveries": 768,
+      "differing_deliveries": 72,
+      "nights_with_differences": 72
+    },
+    "families": {
+      "undefined_history": {
+        "nights": 96,
+        "deliveries": 576,
+        "differing_deliveries": 72,
+        "nights_with_differences": 72
+      },
+      "typed_grouped_history": {
+        "nights": 24,
+        "deliveries": 192,
+        "differing_deliveries": 0,
+        "nights_with_differences": 0
+      }
+    },
+    "http_statuses": {
+      "200": 768
+    },
+    "differences": {
+      "decision": 72,
+      "reason_codes": 72,
+      "matched_rules": 72,
+      "balance_after": 72,
+      "facts": 72
+    },
+    "first_mismatch_signatures": {
+      "undefined_history seq=5: decision, reason_codes, matched_rules, balance_after, facts": 72
+    },
+    "elapsed_seconds": 1.137
+  }
+}

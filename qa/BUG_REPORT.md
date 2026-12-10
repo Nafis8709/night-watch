@@ -69,4 +69,6 @@ python -m qa.replay qa/failures/customer-card-tally-is-missing.min.json
 
 ## Open interpretations and harness corrections
 
+The [independent QA review](QA_REVIEW.md) rechecked all five expectations and reproduced the same five failures against unchanged production. It also records the narrower judge-shaped late-copy schedule.
+
 The PDFs leave mixed matched outcomes, reason aggregation details, and post-end retention open. The implementation's choices in these areas have no confirmed bug entry. The organizer's in-flight late-copy schedule is narrower than the deadline boundary exercised by NW-001. Early collection found duplicate `received_at` keyword arguments in the QA fixture builder. That bug was fixed in QA before HTTP comparisons and never counted against the implementation.

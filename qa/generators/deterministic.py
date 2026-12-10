@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from qa.generators.rules import leaf, rule, ruleset
+from qa.generators.rules import leaf, rule, ruleset, wire
 from qa.generators.scenario import Scenario, envelope, error, event, internal, ts, verdict
 
 
@@ -83,7 +83,7 @@ def rules_cases():
         yield s.end(3)
 
     hit = leaf("event.amount", "gte", 1)
-    missing = leaf("txn.geo_is_home", "is_missing")
+    later_hit = leaf("txn.geo_is_home", "eq", False)
     s = Scenario(
         "priority-stop-disabled",
         ruleset(
@@ -92,7 +92,7 @@ def rules_cases():
             rule(hit, id="B", priority=0, stop=False),
             rule(hit, id="A", priority=-1, enabled=False),
             rule(leaf("event.amount", "gt", 100), id="0", priority=-1),
-            rule(missing, id="later", priority=2),
+            rule(later_hit, id="later", priority=2),
             rule(leaf("counterparty.confirmed_fraud", "is_missing"), id="disabled", enabled=False),
         ),
     )
@@ -147,9 +147,9 @@ def bank_cases():
 
     for fact, expected, changes in (
         ("account.balance", 1000, {}),
-        ("txn.hour", 22, {}),
+        ("txn.hour", 22, {"received_at": ts(3660)}),
         ("txn.geo_is_home", True, {"geo": "Rajshahi"}),
-        ("txn.amount_pct_of_monthly_avg", 0, {}),
+        ("txn.amount_pct_of_monthly_avg", 0, {"amount": 19}),
         ("counterparty.is_new", True, {}),
         ("counterparty.first_seen_days", 1, {"counterparty": {"account_id": "X-1", "bank": "Bank", "name": "Payee", "first_seen": "2026-12-09"}}),
         ("counterparty.mins_since_beneficiary_add", 1, {}),
@@ -161,6 +161,10 @@ def bank_cases():
         s.add(event(5, "CARD_TXN", 130))
         yield s.end(6, 131)
 
+
+def compilation_cases():
+    ast = leaf("event.amount", "gte", 1)
+    hold = ruleset(rule(ast, reason="CARD_TESTING"))
     broken = ruleset(rule(ast, text="Review the paperwork."), default="DECLINE", reason="MULE_ACTIVITY")
     s = Scenario("failed-start-replay", broken, fails=True)
     s.batches.append(s.batches[0])
@@ -214,18 +218,15 @@ def schedules():
     s = Scenario("reverse-rush-duplicates-updates", balances=(40, 0, 0), capacity=30)
     rows = [s.item(internal(seq, amount=10)) for seq in range(2, 5)]
     rules = ruleset(rule(leaf("event.amount", "gte", 1)))
-    rows.append(s.item(envelope(5, "RULES_UPDATE", rules={"version": "unused"}), rules))
-    from qa.generators.rules import wire
-
-    rows[-1]["event"]["rules"] = wire(rules)
+    rows.append(s.item(envelope(5, "RULES_UPDATE", rules=wire(rules)), rules))
     rows += [s.item(internal(seq, amount=5)) for seq in range(6, 26)]
     rows.append(s.item(verdict(26, 6, "LEGIT")))
     rows.append(s.item(verdict(27, 7, "FRAUD")))
     rows.append(s.item(event(28, "BILL_PAY", n=2, amount=35)))
     reversed_rows = [row | {"delay": i * 0.002} for i, row in enumerate(reversed(rows))]
     pending = reversed_rows[0]
-    s.batches.append(reversed_rows + [pending | {"delay": 0.012}, error(pending["event"] | {"amount": 34}, "PAYLOAD_MISMATCH", 409, delay=0.014)])
-    s.batches.append([rows[0], rows[-1]])
+    s.batches.append(reversed_rows + [pending | {"delay": 0.012}])
+    s.batches.append([rows[0], rows[-1], error(pending["event"] | {"amount": 34}, "PAYLOAD_MISMATCH", 409)])
     yield s.end(29)
 
     s = Scenario("gap-below-deadline")
