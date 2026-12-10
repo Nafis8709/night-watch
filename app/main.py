@@ -3,7 +3,7 @@
 import json
 
 from starlette.applications import Starlette
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from app.compiler import compile_ruleset
@@ -27,7 +27,8 @@ async def decide(request):
         status, body = await night.submit(payload, event)
     except ApiError as e:
         status, body = e.status, {"error": e.code}
-    return JSONResponse(body, status)
+    # ASCII escapes, because a memo may hold characters that UTF-8 cannot encode.
+    return Response(json.dumps(body), status, media_type="application/json")
 
 
 app = Starlette(routes=[Route("/health", health), Route("/decide", decide, methods=["POST"])])

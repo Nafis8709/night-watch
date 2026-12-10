@@ -74,7 +74,7 @@ class Night:
                 slot = self.slots[self.next_seq]
                 try:
                     answer = await self._process(slot)
-                except Exception:  # one bad event must not stall the night
+                except Exception:  # noqa: BLE001  one bad event must not stall the night
                     traceback.print_exc()
                     answer = (500, {"error": "INTERNAL"})
                 self.waiting.discard(self.next_seq)

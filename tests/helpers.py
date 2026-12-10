@@ -1,6 +1,7 @@
 """Builders and a small client. Tests run in process, or against BASE_URL when it is set."""
 
 import asyncio
+import json
 import os
 import uuid
 
@@ -27,10 +28,8 @@ def send_all(batches, stagger=0.02):
 
             async def one(event, delay):
                 await asyncio.sleep(delay)
-                if isinstance(event, bytes):
-                    r = await c.post("/decide", content=event)
-                else:
-                    r = await c.post("/decide", json=event)
+                body = event if isinstance(event, bytes) else json.dumps(event)
+                r = await c.post("/decide", content=body, headers={"content-type": "application/json"})
                 return event, r.status_code, r.json()
 
             for batch in batches:
