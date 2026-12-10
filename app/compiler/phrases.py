@@ -173,7 +173,7 @@ def find_window(text):
 
 FAILED = r"\bfail\w*|unsuccessful\w*|did not (?:work|succeed|go through)|was not successful|not work(?:ed)?\b|wrong password"
 THIS_TOO = (
-    r"(?:count|includ|with|plus|add|together)\w*[^,;]*\bthis (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)"
+    r"(?:count|includ|with|plus|add|together)\w*[^,;]*\b(?:this|the current|the present) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)"
     r"(?! (?:is |are )?(?:not|excluded))|this (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment|current one)"
     r"(?: itself)? (?:included|counted|also counts|counts|too|as well)|\bthe current (?:one|event|payment|transfer|transaction|cash[- ]?out)"
     r"[^,;]*(?:includ|count|too)|includ\w* the current|count\w* the current"
@@ -234,13 +234,20 @@ def history_subject(text, window):
     if has(text, r"outgoing payments?|payments? out\b|paid out|sent out") and not types:
         types = set(OUT)
     failed = has(text, FAILED)
+    if not types:
+        if has(text, r"\bbills?\b"):
+            types = {"BILL_PAY"}
+        elif has(text, r"\bcard\b"):
+            types = {"CARD_TXN"}
     distinct = has(text, r"\bdifferent\b|\bdistinct\b|\bunique\b|\bseparate\b")
     total = has(
         text,
-        r"\btotal\b|\bsum\b|add(?:s|ed|ing)? up|\bcombined\b|altogether|\bin all\b|\btogether\b|how much",
+        r"\btotal(?:s|led|ling)?\b|\bsum\b|add(?:s|ed|ing)? up|\bcombined\b|altogether|\bin all\b|\btogether\b|how much",
     )
     biggest = has(text, r"\blargest\b|\bbiggest\b|\bhighest\b|\bmaximum\b|\bgreatest\b")
 
+    if distinct and types == {"LOGIN", "TRANSFER"}:
+        return pick("distinct", types, window)
     if distinct:
         if has(text, r"\bagents?\b"):
             return pick("distinct", {"MFS_CASHOUT"}, window)
@@ -366,7 +373,7 @@ def field_subject(text):
         text,
         r"never (?:\w+ ){0,3}(?:paid|sent|transferred|pay)|not (?:\w+ ){0,2}paid (?:\w+ ){0,3}before|\bnew\b.*" + f"(?:{payee})",
         f"(?:{payee})" + r".*\b(?:is|was|being) (?:\w+ )?new\b",
-        r"first[- ]time payee|paid before|brand[- ]new|first time (?:they|the customer|this customer)",
+        r"first[- ]time payee|never[- ](?:before[- ])?paid|first (?:ever )?(?:payment|transfer) to|paid before|brand[- ]new|first time (?:they|the customer|this customer)",
     ):
         return "counterparty.is_new"
     if has(
@@ -416,14 +423,14 @@ def field_subject(text):
         return "event.card_id"
     if has(
         text,
-        r"(?:type|kind|sort) of (?:this )?(?:event|payment|transaction)|event type|(?:event|payment|transaction)(?:'s)? (?:type|kind)",
+        r"(?:type|kind|sort) of (?:this |the )?(?:event|payment|transaction)|event type|(?:event|payment|transaction)(?:'s)? (?:type|kind)",
     ):
         return "event.type"
     if has(text, r"\bamount\b|\btaka\b|\bworth\b"):
         return "event.amount"
     if has(
         text,
-        r"\bmade (?:from|in|at)\b|\bwhere\b|\bplace\b|\bcity\b|\bdistrict\b|\blocation\b|comes? from|coming from",
+        r"\bmade (?:from|in|at)\b|\bwhere\b|\bplace\b|\bcity\b|\bdistrict\b|\blocation\b|comes? from|coming from|took place|takes place|happen(?:s|ed|ing)? in|\bplace\b",
     ):
         return "event.geo"
     if has(text, r"own account|customer's account\b"):
@@ -450,7 +457,7 @@ NEGATED = r"\b(?:is|are|was|were|has|have|had|do|does|did|could|can) not\b|\bnot
 def implicit_boolean(fact, text):
     """Truth value of a yes/no phrase that has no 'is true' or 'is false'."""
     if fact == "counterparty.is_new":
-        if has(text, r"\bnever\b|not (?:\w+ ){0,2}paid|\bfirst[- ]time\b|first time"):
+        if has(text, r"\bnever\b|first (?:ever )?(?:payment|transfer) to|not (?:\w+ ){0,2}paid|\bfirst[- ]time\b|first time"):
             return True
         if has(
             text,
@@ -495,38 +502,39 @@ def subject_of(text, window):
     return field
 
 
-def leaf(text, quoted, lists):
+PRONOUN = r"^\s*(?:(?:that|then|if|and|or|also) )*(?:it|that|its value|the value|the total|the sum|the count)(?: (?:is|was|has|also))*\s+(?:containsany|oneof|noneof|gte|lte|at least|no more|more than|less than|equal|not equal|exactly|something other|ismissing|q\d)"
+
+
+def leaf(text, quoted, lists, previous=None):
     """Compile one comparison, or return None when the words do not form a complete one."""
     text = f" {text} "
     window, rest = find_window(text)
 
-    # Filters that are part of a feature's own definition, not the comparison.
-    rest = re.sub(
-        r"(?:\bof |\bworth |\bfor |\beach |\bwhose amount (?:is|was) |\bwith (?:an? )?amounts? of )*(?:at least 10000|gte10000)(?: taka)?(?: each)?(?=.*\bdevice|.*\bwin\b)(?=.*(?:\d|\bmissing\b))"
-        if has(rest, r"\bdevice\b") and window == 60
-        else r"(?!x)x",
-        " big10000 ",
-        rest,
-        count=1,
-    )
-    if window == 10 and has(rest, r"\bcard\b"):
-        rest = re.sub(
-            r"(?:\bof |\bworth |\bfor |\bwhose amount (?:is|was) |\bwith (?:an? )?amounts? of )*(?:at most 100|no more than 100|lte100)(?!\d)(?: taka)?(?: each)?",
-            " small100 ",
-            rest,
-            count=1,
-        )
-    subject_text = rest.replace("big10000", " 10000 ").replace("small100", " 100 ")
+    pronoun = previous if previous and has(text, PRONOUN) else None
 
-    def done(op, value=None, text_for_subject=subject_text):
-        fact = subject_of(text_for_subject, window)
+    # Amounts that belong to a feature's own definition, not to the comparison.
+    amount = r"(?:\b(?:of|worth|for|each|with amounts? of|with an amount of|whose amount (?:is|was)|that were|which were) )*"
+    subject_text = rest
+    for number, limit, fits in (
+        ("10000", r"(?:at least 10000|gte10000)", window == 60 and has(rest, r"\bdevice\b")),
+        ("100", r"(?:at most 100|no more than 100|lte100)", window == 10 and has(rest, r"\bcard\b")),
+    ):
+        if fits:
+            shorter = re.sub(rf"{amount}{limit}(?!\d)(?: taka)?(?: each)?", " ", rest, count=1)
+            if shorter != rest and has(shorter, r"\d|ismissing|\blist"):
+                rest, subject_text = shorter, f"{shorter} {number} "
+                break
+
+    def done(op, value=None, text_for_subject=None):
+        fact = subject_of(subject_text if text_for_subject is None else text_for_subject, window) or pronoun
         if fact is None:
             return None
         return {"fact": fact, "op": op, "value": value}
 
     # An aggregate without its window is not complete yet: the window follows after a comma.
     if window is None and has(
-        rest, r"\bnumber of\b(?! (?:days|minutes))|\btotal\b|\bsum\b|\bhow many\b(?! (?:days|minutes))|\blargest\b|\bbiggest\b|\bhighest\b"
+        rest,
+        r"\bnumber of\b(?! (?:(?:whole|full) )?(?:days|minutes))|\btotal\b|\bsum\b|\bhow many\b(?! (?:days|minutes))|\blargest\b|\bbiggest\b|\bhighest\b",
     ):
         return None
 
@@ -546,20 +554,19 @@ def leaf(text, quoted, lists):
     ):
         m = re.search(pattern, rest)
         if m:
-            fact = subject_of(subject_text, window)
+            items = lists[m[1]]
+            fact = subject_of(subject_text, window) or pronoun
+            if items and all(type_of(re.sub(r"^(?:an?|the) ", "", i)) for i in items):
+                fact = "event.type"
             if fact is None:
                 return None
-            return {
-                "fact": fact,
-                "op": op,
-                "value": typed_list(fact, lists[m[1]], quoted),
-            }
+            return {"fact": fact, "op": op, "value": typed_list(fact, items, quoted)}
 
     number = numeric_operator(rest)
     if number and not (window is None and has(rest, r"\baged?\b|\bage band\b")):
         op, value, without = number
-        subject = without.replace("big10000", " 10000 ").replace("small100", " 100 ")
-        fact = subject_of(subject, window)
+        subject = without + subject_text[len(rest) :]
+        fact = subject_of(subject, window) or pronoun
         if fact is None and has(without, r"cmp taka|cmp$|taka"):
             fact = "event.amount"
         if fact is None:
@@ -580,7 +587,9 @@ def leaf(text, quoted, lists):
         rest,
     )
     if m:
-        fact = subject_of(subject_text, window)
+        fact = subject_of(subject_text, window) or pronoun
+        if fact == "event.geo":
+            fact = "txn.geo_is_home"
         return {"fact": fact, "op": op, "value": m[1] == "true"} if fact else None
     m = re.search(
         rf"\b{equals} (?:exactly )?(?:the (?:number|integer|value) )?{NUMBER}\b(?!-)",
@@ -598,7 +607,15 @@ def leaf(text, quoted, lists):
         m = re.search(r"\b(\d+) (?:times|different|failed|earlier)\b", rest)
         return done("eq", int(m[1])) if m else None
 
+    m = re.search(r"\bq\d+\b", rest)
+    if m and not has(rest, r"ignoring|containsany|oneof|noneof"):
+        found = done(op, quoted[m[0]])
+        if found:
+            return found
+
     # Enum values and yes/no facts said in plain words.
+    if has(rest, THIS_TOO, NOT_THIS) and not has(rest, r"\bpayee|\brail\b"):
+        return None  # "counting this transfer too" refines a neighbouring comparison
     fact = field_subject(rest)
     if fact in BOOLEAN:
         return {"fact": fact, "op": "eq", "value": implicit_boolean(fact, rest)}
@@ -635,6 +652,28 @@ def leaf(text, quoted, lists):
         names = [TYPE_CODES[c] for c in order[1][1:].split("_")] if order else sorted(kinds)
         return {"fact": "event.type", "op": "in", "value": names}
     return None
+
+
+def implied(text, found):
+    """Comparisons said in passing next to another one: "an elderly customer sending this by NPSB ..."."""
+    extra, facts = [], {found.get("fact")}
+    text = re.sub(r"types(?:_[a-z]+)+", " ", text)
+    if "event.customer.segment" not in facts:
+        m = re.search(r"\b(elderly|salaried|business|general) (?:segment )?customers?\b|\b(students?)\b|\b(expat(?:riate)? famil(?:y|ies))\b", text)
+        if m and not has(text, r"\bnot (?:an? )?(?:elderly|salaried|business|general|student|expat)"):
+            extra.append({"fact": "event.customer.segment", "op": "eq", "value": enum_value("event.customer.segment", m[0])})
+    if "event.rail" not in facts:
+        m = re.search(r"\b(?:by|over|via|through|using|on) (?:the )?(npsb|beftn|rtgs)\b", text)
+        if m:
+            extra.append({"fact": "event.rail", "op": "eq", "value": m[1].upper()})
+    if "event.type" not in facts and find_window(text)[0] is None:
+        m = re.search(
+            r"^\s*(?:if |when )?(?:it is |this is )?an? ((?:mfs )?cash-?out|card payment|bill payment) (?:that|which|of|for|worth)\b|\bon an? (card payment|bill payment|(?:mfs )?cash-?out)\s*$",
+            text,
+        )
+        if m:
+            extra.append({"fact": "event.type", "op": "eq", "value": type_of(m[1] or m[2])})
+    return extra
 
 
 def plain_enum(field, value, text, op):

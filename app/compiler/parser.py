@@ -7,7 +7,7 @@ words, then rebuild the nesting from "both", "either", "all of these", counts an
 import re
 from dataclasses import dataclass
 
-from app.compiler.phrases import ANY_ENUM, ANY_TYPE, UNDEFINED, leaf, type_of
+from app.compiler.phrases import ANY_ENUM, ANY_TYPE, UNDEFINED, find_window, implied, last_value_subject, leaf, type_of
 
 
 class ParseError(Exception):
@@ -48,7 +48,7 @@ REASONS = [
 REASON = "|".join(p for _, p in REASONS)
 IT = r"(?:it|this|that|the (?:payment|transaction|transfer|event|money|cash[- ]?out)|this (?:payment|transaction|transfer|one|event)|them)"
 DECISION = re.compile(
-    rf"\b(approve|hold|decline)(?:s|d)? (?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
+    rf"\b(approved?|hold|held|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
     rf"(?:,? ?(?:as|with|for|under|and (?:treat|mark|record) it as) (?:an? |it as )?(?:case of |suspected )?({REASON}))?(?: for (?:the |our )?analysts?)?"
 )
 FREEZE = re.compile(r"\bfreez(?:e|ing) (?:the|this|that|their) account\b(?: too| as well)?")
@@ -72,7 +72,7 @@ def take_outcome(text):
     decision = reason = None
     for m in DECISION.finditer(text):
         if decision is None or (reason is None and m[2]):
-            decision, reason = m[1].upper(), m[2] or reason
+            decision, reason = {"a": "APPROVE", "h": "HOLD", "d": "DECLINE"}[m[1][0]], m[2] or reason
     if decision is None:
         raise ParseError("no decision")
     if reason is None:
@@ -125,7 +125,7 @@ class Text:
         return [i for i in re.split(r",? (?:or|and) |, ?", text.strip(" ,:")) if i.strip()]
 
 
-OF_THESE = r"(?: (?:these|the following|those|this list|this|the values?|the list))?(?: (?:\w+ )?(?:values?|words?|ones|places?|options|strings|numbers|categories|countries|texts?|phrases|list))?"
+OF_THESE = r"(?: (?:these (?:\w+ )?\w+s(?=:)|these|the following|those|this list|this|the values?|the list))?(?: (?:\w+ )?(?:values?|words?|ones|places?|options|strings|numbers|categories|countries|texts?|phrases|list))?"
 PLAIN = rf"(?:an? |the )?(?:{ANY_TYPE}|{ANY_ENUM})(?: customers?| famil(?:y|ies)| transfers?| payments?)?"
 
 
@@ -142,6 +142,13 @@ def normalise(t):
     s = re.sub(
         r"\b(city|place|town|area|district) or (city|place|town|area|district)\b",
         r"\1",
+        s,
+    )
+
+    s = re.sub(r"\ball of (?:this|the following) list of (?:\w+ )?conditions? (?:is|are) (?:met|true):", "all of these:", s)
+    s = re.sub(
+        r"\b(?:both|all)(?: (?:of )?(?:these|them|those|two|three|four))*(?: (?:things|conditions))? (?:being|are|is|must be|have to be)? ?(?:true|met|the case)(?=[.,;]|$)",
+        " ",
         s,
     )
 
@@ -288,55 +295,75 @@ MODIFIER = re.compile(
 )
 
 
+COMPARISON = re.compile(r"\b[gl]te-?\d|\b(?:at least|at most|more than|less than) -?\d|containsany|oneof|noneof|ismissing|\bq\d|\bequals?\b")
+
+
+def same_boolean(a, b):
+    return a.get("fact") == b.get("fact") and "fact" in a and isinstance(a["value"], bool) and isinstance(b["value"], bool)
+
+
 def find_leaves(tokens, t):
     """Turn runs of words into leaves. A comparison may be spread over commas or inner 'and'/'or'."""
-    out, i, doubts = [], 0, 0
+    out, i, doubts, previous = [], 0, 0, None
+
+    def read(words):
+        return leaf(words, t.quoted, t.lists, previous)
+
+    def known(candidate):
+        return candidate and candidate.get("fact") != UNDEFINED
+
     while i < len(tokens):
         if tokens[i].kind != "words":
             out.append(tokens[i])
             i += 1
             continue
         text, found, end = "", None, i
-        for j in range(i, min(i + 9, len(tokens))):
-            if tokens[j].kind == "words":
-                text += " " + LEADING.sub("", tokens[j].value + " ")
-            elif tokens[j].kind == "sep" and tokens[j].value in ",()":
-                continue
-            elif tokens[j].kind in ("and", "or") and j > i:
-                text += " " + tokens[j].value
+        for j in range(i, min(i + 10, len(tokens))):
+            kind, value = tokens[j].kind, tokens[j].value
+            if kind == "words":
+                text += " " + LEADING.sub("", value + " ")
+            elif kind == "sep":
+                # "Take the biggest payment ... . If that is more than ...": one comparison in two sentences.
+                unfinished = find_window(text)[0] is not None or last_value_subject(text)
+                if value in ",()" or (value in ".:;" and unfinished and not COMPARISON.search(text)):
+                    continue
+                break
+            elif kind in ("and", "or") and j > i:
+                text += " " + value
                 continue
             else:
                 break
-            candidate = leaf(text, t.quoted, t.lists)
-            if candidate and candidate.get("fact") != UNDEFINED:
+            candidate = read(text)
+            if known(candidate):
                 found, end = candidate, j
                 break
         if found:
             # Trailing words that only refine the same comparison, such as ", counting this one too".
             j = end + 1
-            while j + 1 < len(tokens) + 1 and j < len(tokens):
+            while j < len(tokens):
                 k = j
                 while k < len(tokens) and tokens[k].kind == "sep" and tokens[k].value in ",()":
                     k += 1
-                if k == j or k >= len(tokens) or tokens[k].kind != "words" or not MODIFIER.search(tokens[k].value):
-                    break
-                if leaf(tokens[k].value, t.quoted, t.lists):
+                if k == j or k >= len(tokens) or tokens[k].kind != "words" or not MODIFIER.search(tokens[k].value) or read(tokens[k].value):
                     break
                 text += " , " + tokens[k].value
-                better = leaf(text, t.quoted, t.lists)
-                if better and better.get("fact") != UNDEFINED:
+                better = read(text)
+                if known(better):
                     found = better
                 end, j = k, k + 1
-            out.append(Token("leaf", found))
+            extra = implied(text, found)
+            previous = found.get("fact", previous)
+            last = next((x for x in reversed(out) if x.kind != "sep"), None)
+            if "whether" in text and last and last.kind == "leaf" and same_boolean(last.value, found):
+                last.value.update(found)  # an explanation of the comparison just before it
+            else:
+                out.append(Token("leaf", {"all": [*extra, found]} if extra else found))
             i = end + 1
             continue
         words = LEADING.sub("", tokens[i].value + " ").strip()
-        alone = leaf(words, t.quoted, t.lists)
-        if alone:  # complete, but about something the table does not define
-            out.append(Token("leaf", alone))
-            doubts += 1
-        elif re.search(r"\d|\bismissing\b|\b(?:true|false)\b", words) and not FILLER.match(words):
-            out.append(Token("leaf", {"fact": UNDEFINED, "op": "eq", "value": None}))
+        alone = read(words)
+        if alone or COMPARISON.search(words):  # about something the table does not define
+            out.append(Token("leaf", alone or {"fact": UNDEFINED, "op": "eq", "value": None}))
             doubts += 1
         elif len(words.split()) > 3 and not FILLER.match(words):
             doubts += 1
@@ -396,22 +423,33 @@ class Nesting:
             token.kind == "both",
         )
 
-    def group(self, kind, word, count, outer_or, outer_and, pair):
-        outer = outer_or if word == "or" else outer_and
-        items, closed = [], False
-        while True:
-            awaiting = not closed
-            item = self.term(
-                outer_or or (word == "or" and awaiting and (not items or count is None or len(items) + 1 < count)),
-                outer_and or (word == "and" and awaiting and (not items or count is None or len(items) + 1 < count)),
-            )
+    def joined(self, first, word, outer_or, outer_and):
+        """Extend an arm of 'either ... or ...' that itself says 'A and B'."""
+        items = [first]
+        while self.peek_separator()[0] == word:
+            self.i = self.peek_separator()[1]
+            item = self.term(outer_or, outer_and)
             if item is None:
                 break
             items.append(item)
-            found, after = self.peek_separator()
-            if count and len(items) >= count:
+        return items[0] if len(items) == 1 else {"all" if word == "and" else "any": items}
+
+    def group(self, kind, word, count, outer_or, outer_and, pair):
+        outer = outer_or if word == "or" else outer_and
+        other = "and" if word == "or" else "or"
+        items, closed, inner = [], False, False
+        while True:
+            awaiting = not closed and (not items or count is None or len(items) + 1 < count)
+            item = self.term(outer_or or (word == "or" and awaiting), outer_and or (word == "and" and awaiting))
+            if item is None:
                 break
-            if after >= len(self.tokens):
+            found, after = self.peek_separator()
+            if found == other and pair and (not closed or inner) and self.still_coming(word, after, closed):
+                item = self.joined(item, other, outer_or or word == "or", outer_and or word == "and")
+                inner = True
+                found, after = self.peek_separator()
+            items.append(item)
+            if (count and len(items) >= count) or after >= len(self.tokens):
                 break
             if found is None:
                 if closed and not count:
@@ -427,20 +465,29 @@ class Nesting:
             return None
         return items[0] if len(items) == 1 else {kind: items}
 
+    def still_coming(self, word, start, closed):
+        """Does the pair's own connecting word still follow?"""
+        return closed or any(x.kind == word for x in self.tokens[start:])
+
     def parse(self):
-        items, word = [], None
+        """At the top, "or" binds first: "A or B, and C" means both (A or B) and C."""
+        groups = [[]]
         while True:
             found, after = self.peek_separator()
             self.i = after
-            if items and found and word is None:
-                word = found
             item = self.term(False, False)
             if item is None:
                 break
-            items.append(item)
+            if found == "or" and groups[-1]:
+                groups[-1].append(item)
+            elif groups[-1]:
+                groups.append([item])
+            else:
+                groups[-1].append(item)
+        items = [g[0] if len(g) == 1 else {"any": g} for g in groups if g]
         if not items:
             raise ParseError("no condition")
-        return items[0] if len(items) == 1 else {"any" if word == "or" else "all": items}
+        return items[0] if len(items) == 1 else {"all": items}
 
 
 def tidy(cond):
