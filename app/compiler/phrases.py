@@ -182,7 +182,7 @@ THIS_TOO = (
     r"\b(?:this|the current) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment) (?:together|along|combined|taken together) with\b|"
     r"(?:count|includ|with|plus|add|together)\w*[^,;]*\b(?:this|the current|the present) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)"
     r"(?! (?:is |are )?(?:not|excluded))|this (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment|current one)"
-    r"(?: itself)? (?:included|counted|also counts|counts|too|as well)|\bthe current (?:one|event|payment|transfer|transaction|cash[- ]?out)"
+    r"(?: itself)?(?: is| are| being)? (?:included|counted|also counts|counts|too|as well)|\bthe current (?:one|event|payment|transfer|transaction|cash[- ]?out)"
     r"[^,;]*(?:includ|count|too)|includ\w* the current|count\w* the current"
 )
 NOT_THIS = (
@@ -279,7 +279,7 @@ def history_subject(text, window):
     if total and not has(text, r"number of|how many|\bcount\b|times"):
         new = has(
             text,
-            r"new payees?|never (?:been )?paid|first[- ]time payees?|not (?:\w+ )?paid before|no first|first seen|for the first time",
+            r"new payees?|never[- ](?:before[- ])?(?:been )?paid|first[- ]time payees?|not (?:\w+ )?paid before|no first|first seen|for the first time",
         )
         return pick(
             "sum",
@@ -303,13 +303,13 @@ def last_value_subject(text):
     """The latest memo, reset method or new device of the night."""
     earlier = has(
         text,
-        r"\blatest\b|\blast\b|\bmost recent\w*\b|\bprevious\b|\bearlier\b|\bprior\b|\bnewest\b|\bmoved to\b",
+        r"\blatest\b|\blast\b|\bmost recent\w*\b|\bprevious\b|\bearlier\b|\bprior\b|\bnewest\b|\bmoved to\b|\bthat change\b",
     )
     if not earlier:
         return None
     if has(text, r"\bmemo|\bnote\b"):
         return "f.last_out_memo" if "MFS_CASHOUT" in types_in(text) else "f.last_memo"
-    if has(text, r"\breset\b") and has(text, r"method|how|\bway\b|\bby\b|through|\bvia\b|done"):
+    if has(text, r"\breset\b") and has(text, r"method|how|\bway\b|\bby\b|through|\bvia\b|done|\bused\b"):
         return "f.last_reset_method"
     if has(text, r"device") and has(text, r"chang|moved|switch|new device"):
         return "f.new_device"
@@ -356,7 +356,10 @@ def field_subject(text):
     for field, pattern in ONLY_ON_OTHER_EVENTS:
         if has(text, pattern):
             return field
-    if has(text, r"\b(?:goes|going|went|sent|made|paid|is|was|transfer\w*|money|payment) (?:in)?to (?:the )?account\b"):
+    if has(
+        text,
+        r"\b(?:goes|going|went|sent|made|paid|is|was|transfer\w*|money|payment) (?:in)?to (?:the )?account\b|\b(?:paying|pays|paid) (?:the )?account\b",
+    ):
         return "event.counterparty.account_id"
     if has(text, r"\baccount (?:still |only |currently |now )*(?:holds?|held|has|had)(?: only| just)?\s+cmp\s+taka"):
         return "account.balance"
@@ -367,12 +370,12 @@ def field_subject(text):
         return "txn.amount_pct_of_monthly_avg"
     if has(
         text,
-        r"average monthly|monthly average|monthly out|avg|usually (?:sends?|spends?) .*month|a month on average|per month",
+        r"average monthly|monthly average|monthly out|avg|usually (?:sends?|spends?) .*month|a month on average|per month|average month",
     ):
         return "event.customer.avg_monthly_out"
     if has(
         text,
-        r"\bbalance\b|still (?:spend|have|had)|could (?:still )?spend|\bavailable\b|left to spend|spendable",
+        r"\bbalance\b|still (?:spend|have|had)|could (?:still )?spend|\bavailable\b|left to spend|\btaka to spend|spendable",
     ):
         return "account.balance"
     if has(text, r"\bhour\b|\bclock\b|o'clock"):
@@ -387,7 +390,7 @@ def field_subject(text):
         text,
         r"never (?:\w+ ){0,3}(?:paid|sent|transferred|pay)|not (?:\w+ ){0,2}paid (?:\w+ ){0,3}before|\bnew\b.*" + f"(?:{payee})",
         f"(?:{payee})" + r".*\b(?:is|was|being) (?:\w+ )?new\b",
-        r"first[- ]time payee|never[- ](?:before[- ])?paid|first (?:ever )?(?:payment|transfer) to|paid (?:\w+ ){0,3}before|\bpaid (?:this|the|that) (?:payee|recipient|person)|brand[- ]new|first time (?:they|the customer|this customer)",
+        r"first[- ]time payee|never[- ](?:before[- ])?paid|first (?:ever )?(?:payment|transfer) to|\b(?:pay|send|transfer)\w*\b.*\bfor the first time|paid (?:\w+ ){0,3}before|\bpaid (?:this|the|that) (?:payee|recipient|person)|brand[- ]new|first time (?:they|the customer|this customer)",
     ):
         return "counterparty.is_new"
     if has(
@@ -414,7 +417,10 @@ def field_subject(text):
     if has(text, r"\bagents?\b|\bcash (?:was |is |being )*(?:paid|handed|given) out\b"):
         return "event.agent_id"
     if has(text, payee):
-        if has(text, r"\bbank(?:s|ed|ing)?\b|\bheld (?:at|in|with)\b"):
+        if has(
+            text,
+            r"\bbank(?:s|ed|ing)?\b|\bheld (?:at|in|with)\b|\bholds? (?:their|its|an|the) account (?:at|in|with)\b|\b(?:payee|recipient)\w* (?:is )?(?:at|with) (?:q\d|oneof|noneof)",
+        ):
             return "event.counterparty.bank"
         if has(text, r"\bname|\bcalled\b"):
             return "event.counterparty.name"
@@ -446,7 +452,7 @@ def field_subject(text):
         return "event.amount"
     if has(
         text,
-        r"\bmade (?:from|in|at)\b|\bwhere\b|\bplace\b|\bcity\b|\bdistrict\b|\blocation\b|comes? from|coming from|took place|takes place|happen(?:s|ed|ing)? in|\bplace\b",
+        r"\bmade (?:this \w+ )?(?:from|in|at)\b|\bplaces\b|\bwhere\b|\bplace\b|\bcity\b|\bdistrict\b|\blocation\b|comes? from|coming from|took place|takes place|happen(?:s|ed|ing)? in|\bplace\b",
     ):
         return "event.geo"
     if has(text, r"own account|customer's account\b"):
@@ -556,7 +562,8 @@ def leaf(text, quoted, lists, previous=None):
 
     pronoun = previous if previous and has(text, PRONOUN, BARE) else None
     if previous in HAPPENED and has(
-        text, r"^\s*(?:(?:and|that|then|also) )*(?:it|that|this|which|the \w+) (?:\w+ )?(?:happened|was|took place|came|occurred)\b.*minutes? ago"
+        text,
+        r"^\s*(?:(?:and|that|then|also) )*(?:it|that|this|which|change|reset|the \w+) (?:\w+ )?(?:happened|was|took place|came|occurred)\b.*minutes? ago",
     ):
         return leaf(f"minutes since {HAPPENED[previous]} {text}", quoted, lists)
     if previous in FEATURES and has(text, r"\b(?:add(?:s|ed|ing)? up to|come to|comes to|total(?:s|led|ling)?)\b") and window is None:
@@ -725,7 +732,7 @@ def leaf(text, quoted, lists, previous=None):
 
 def implied(text, found):
     """Comparisons said in passing next to another one: "an elderly customer sending this by NPSB ..."."""
-    extra, facts = [], {found.get("fact")}
+    extra, facts = [], {c.get("fact") for c in found.get("all") or [found]}
     text = re.sub(r"types(?:_[a-z]+)+", " ", text)
     if "event.customer.segment" not in facts:
         m = re.search(r"\b(elderly|salaried|business|general) (?:segment )?customers?\b|\b(students?)\b|\b(expat(?:riate)? famil(?:y|ies))\b", text)
@@ -748,9 +755,11 @@ def implied(text, found):
             extra.append({"fact": "event.amount", "op": second[0], "value": second[1]})
     if "event.type" not in facts and find_window(text)[0] is None:
         m = re.search(
-            r"^\s*(?:if |when |for )?(?:it is |this is )?(?:an? )?((?:mfs )?cash-?outs?|card payments?|bill payments?|(?:internal |npsb |rtgs |beftn )?transfers?) (?:that|which|of|for|worth|made|where|when|to|with)\b|\bon an? (card payment|bill payment|(?:mfs )?cash-?out)\s*$",
+            r"^\s*(?:if |when |for )?(?:it is |this is )?(?:an? )?((?:mfs )?cash-?outs?|card payments?|bill payments?|(?:internal |npsb |rtgs |beftn )?transfers?) (?:that|which|of|for|worth|made|where|when|to|with)\b|\b(?:on|as) an? (card payment|bill payment|(?:mfs )?cash-?out)\s*$",
             text,
         )
+        if not m and has(text, r"\bpay(?:s|ing) (?:a|the|their) bill\b"):
+            extra.append({"fact": "event.type", "op": "eq", "value": "BILL_PAY"})
         if m:
             extra.append({"fact": "event.type", "op": "eq", "value": type_of(re.sub(r"^(?:internal|npsb|rtgs|beftn) ", "", m[1] or m[2]))})
     return extra

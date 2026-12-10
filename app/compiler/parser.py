@@ -7,7 +7,8 @@ words, then rebuild the nesting from "both", "either", "all of these", counts an
 import re
 from dataclasses import dataclass
 
-from app.compiler.phrases import ANY_ENUM, ANY_TYPE, UNDEFINED, find_window, implied, last_value_subject, leaf, type_of
+from app.compiler.clauses import split
+from app.compiler.phrases import ANY_ENUM, ANY_TYPE, UNDEFINED, find_window, has, implied, last_value_subject, leaf, type_of
 
 
 class ParseError(Exception):
@@ -48,7 +49,7 @@ REASONS = [
 REASON = "|".join(p for _, p in REASONS)
 IT = r"(?:it|this|that|the (?:payment|transaction|transfer|event|money|cash[- ]?out)|this (?:payment|transaction|transfer|one|event)|them)"
 DECISION = re.compile(
-    rf"\b(?<!account )(approved?|hold|held(?! (?:at|in|with|by)\b)|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
+    rf"\b(?<!account )(approved?|hold(?!s? (?:their|its|an) account)|held(?! (?:at|in|with|by)\b)|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
     rf"(?:,? ?(?:as|with|for|under|and (?:treat|mark|record) it as) (?:an? |it as )?(?:case of |suspected )?({REASON}))?(?: for (?:the |our )?analysts?)?"
 )
 FREEZE = re.compile(r"\bfreez(?:e|ing) (?:the|this|that|their) account\b(?: too| as well)?")
@@ -221,6 +222,11 @@ def normalise(t):
     s = re.sub(rf"\(? ?\b({kind}(?:(?:,? (?:or|and) |, ?){kind})+)\b ?\)?", join_types, s)
     s = re.sub(r"\boutgoing payments?,? (types(?:_[a-z]+)+),?", r"\1", s)
 
+    # "120 percent of the monthly average or more"
+    share = r"(?<![\w-])(-?\d+)( percent| ?%)( of (?:[\w']+ ){1,9}?)or "
+    s = re.sub(share + r"(?:more|greater|higher)\b", r"gte\1\2\3", s)
+    s = re.sub(share + r"(?:less|lower|smaller)\b", r"lte\1\2\3", s)
+
     # Boundaries, so that "or more" is not read as a connecting word.
     unit = r"((?: (?:or fewer )?(?:taka|minutes?|days?|times?|percent|%|different \w+|\w+ payments?|transfers?|logins?))?)"
     s = re.sub(
@@ -320,10 +326,18 @@ def same_boolean(a, b):
 
 def find_leaves(tokens, t):
     """Turn runs of words into leaves. A comparison may be spread over commas or inner 'and'/'or'."""
-    out, i, doubts, previous = [], 0, 0, None
+    out, i, doubts, previous, topic = [], 0, 0, None, None
+
+    def in_context(words):
+        """Say what "it" is when an earlier comparison was about the card."""
+        if topic == "card" and has(words, r"\bits?\b") and not has(words, r"\bcard\b|types_|transfer|cash") and find_window(words)[0]:
+            return f"{words} on the same card"
+        return words
 
     def read(words):
-        return leaf(words, t.quoted, t.lists, previous)
+        words = in_context(words)
+        parts = split(f" {words} ", t.quoted, t.lists, previous)
+        return {"all": parts} if parts else leaf(words, t.quoted, t.lists, previous)
 
     def known(candidate):
         return candidate and candidate.get("fact") != UNDEFINED
@@ -370,7 +384,8 @@ def find_leaves(tokens, t):
                     found = better
                 end, j = k, k + 1
             extra = implied(text, found)
-            previous = found.get("fact", previous)
+            previous = (found["all"][-1] if found.get("all") else found).get("fact", previous)
+            topic = "card" if has(text, r"\bcard\b") else topic
             last = next((x for x in reversed(out) if x.kind != "sep"), None)
             if "whether" in text and last and last.kind == "leaf" and same_boolean(last.value, found):
                 last.value.update(found)  # an explanation of the comparison just before it
@@ -400,11 +415,13 @@ class Nesting:
 
     def peek_separator(self):
         """(connecting word or None, position after the separators)."""
-        self.sentence_ends = False
+        self.sentence_ends = self.clause_ends = False
         word, j = None, self.i
         while j < len(self.tokens) and self.tokens[j].kind in ("sep", "and", "or"):
             if self.tokens[j].kind != "sep":
                 word = self.tokens[j].kind
+            elif self.tokens[j].value == ";":
+                self.clause_ends = True
             elif self.tokens[j].value == ".":
                 self.sentence_ends = True
             j += 1
@@ -472,7 +489,7 @@ class Nesting:
             items.append(item)
             if (count and len(items) >= count) or after >= len(self.tokens):
                 break
-            if kind == "all" and closed and self.sentence_ends:
+            if kind == "all" and closed and (self.sentence_ends or (pair and self.clause_ends)):
                 break  # "both A and B. If that holds, and C ...": the pair ended with its sentence
             if found is None:
                 if closed and not count:

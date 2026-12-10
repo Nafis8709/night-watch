@@ -10,7 +10,7 @@ from tests.check_corpus import run
 
 # Accepted differences: a comparison said twice (a), and a count of card payments per customer,
 # which the table only defines per card (e), and two texts with no effect or no single meaning (f).
-KNOWN = {"corpus_a": 1, "corpus_b": 0, "corpus_c": 0, "corpus_d": 0, "corpus_e": 1, "corpus_f": 2}
+KNOWN = {"corpus_a": 1, "corpus_b": 0, "corpus_c": 0, "corpus_d": 0, "corpus_e": 1, "corpus_f": 2, "corpus_g": 0}
 
 
 @pytest.mark.parametrize("name", KNOWN)
