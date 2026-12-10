@@ -12,9 +12,9 @@
 
 ## Decision criteria
 
-A status or scored field different from the official artifact or independent oracle fails. Replayed duplicates additionally compare the entire returned body, including the first explanation. Nonempty explanation and basic response shape are checked for synthetic money events. A 422 can pass an explicit fallback test with invalid wording because that test examines recovery. In judged valid wording, 422 costs the entire event.
+A status or scored field different from the official artifact or independent oracle fails. Replayed duplicates additionally compare the entire returned body, including the first explanation. Nonempty explanation and basic response shape are checked for synthetic money events. The opt-in fallback test explicitly exercises 422 recovery with invalid wording. In judged valid wording, 422 costs the entire event.
 
-Treat the stated 1.5-second timeout and actual 8-second judge envelope independently. Probe below with a 0.8-second wait and above with a 2.0-second stagger. Allow 350 ms on either side for localhost timing assertions and also test the organizer's 4-second-late delivery pattern. The 2.0-second arrival exercises the timeout contract beyond the judge's documented late-copy schedule.
+Treat the stated 1.5-second timeout and actual 8-second judge envelope independently. Probe below with a 0.8-second wait and above with a 2.0-second stagger. Allow a localhost window from 1.35 through 1.85 seconds for the configured deadline probe and also test the organizer's 4-second-late delivery pattern. The 2.0-second arrival exercises the timeout contract beyond the judge's documented late-copy schedule.
 
 A failure needs a saved input, expected and actual reply, reproducible command, and relevant source reference. Rule tests use a common decision and reason across simultaneously matching rules. Mixed-action resolution, ignored-field differences in duplicate bodies, cleanup behavior at SESSION_END, and unspecified grader attack branching remain interpretation questions.
 

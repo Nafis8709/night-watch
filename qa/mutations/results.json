@@ -1,0 +1,334 @@
+{
+  "original": {
+    "control_failures": [],
+    "mutants": {
+      "reversed-gte": {
+        "outcome": "detected",
+        "selection": "contract and gte",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[gte]",
+          "qa.tests.test_functional::test_contract[alternative-gte]"
+        ]
+      },
+      "no-debit": {
+        "outcome": "detected",
+        "selection": "holds-freeze-verdicts or available_never_negative",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[holds-freeze-verdicts]",
+          "qa.tests.test_synthetic::test_available_never_negative"
+        ]
+      },
+      "ignore-freeze": {
+        "outcome": "detected",
+        "selection": "holds-freeze-verdicts",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[holds-freeze-verdicts]"
+        ]
+      },
+      "reprocess-duplicate": {
+        "outcome": "detected",
+        "selection": "reverse-rush-duplicates-updates or history-includes-declines",
+        "witnesses": [
+          "qa.tests.test_concurrency::test_delivery[reverse-rush-duplicates-updates]",
+          "qa.tests.test_functional::test_contract[history-includes-declines-excludes-duplicates]"
+        ]
+      },
+      "ignore-payload-conflict": {
+        "outcome": "detected",
+        "selection": "reverse-rush-duplicates-updates or concurrent_conflict",
+        "witnesses": [
+          "qa.tests.test_concurrency::test_delivery[reverse-rush-duplicates-updates]"
+        ]
+      },
+      "reverse-priority": {
+        "outcome": "detected",
+        "selection": "priority-stop-disabled",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[priority-stop-disabled]"
+        ]
+      },
+      "reverse-id": {
+        "outcome": "detected",
+        "selection": "priority-stop-disabled",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[priority-stop-disabled]"
+        ]
+      },
+      "ignore-stop": {
+        "outcome": "survived",
+        "selection": "priority-stop-disabled or nested-five-levels",
+        "witnesses": []
+      },
+      "give-up-immediately": {
+        "outcome": "detected",
+        "selection": "gap-below-deadline",
+        "witnesses": [
+          "qa.tests.test_concurrency::test_delivery[gap-below-deadline]"
+        ]
+      },
+      "received-at-history": {
+        "outcome": "detected",
+        "selection": "card_30m or out_count_10m or official_night0",
+        "witnesses": [
+          "qa.tests.test_functional::test_official_night0",
+          "qa.tests.test_functional::test_history_keywords[card_30m]",
+          "qa.tests.test_functional::test_history_keywords[out_count_10m]"
+        ]
+      },
+      "received-at-capacity": {
+        "outcome": "detected",
+        "selection": "hour-uses-event-time",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[hour-uses-event-time]"
+        ]
+      },
+      "received-at-hour-fact": {
+        "outcome": "survived",
+        "selection": "builtin-txn.hour",
+        "witnesses": []
+      },
+      "exclude-window-edge": {
+        "outcome": "detected",
+        "selection": "card_30m or out_count_10m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[card_30m]",
+          "qa.tests.test_functional::test_history_keywords[out_count_10m]"
+        ]
+      },
+      "drop-new-payee-filter": {
+        "outcome": "survived",
+        "selection": "out_new_sum_90m",
+        "witnesses": []
+      },
+      "drop-small-card-filter": {
+        "outcome": "survived",
+        "selection": "small_card_10m",
+        "witnesses": []
+      },
+      "raise-big-device-threshold": {
+        "outcome": "detected",
+        "selection": "dev_big_60m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[dev_big_60m]"
+        ]
+      },
+      "collapse-device-customer-key": {
+        "outcome": "detected",
+        "selection": "dev_fail_30m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[dev_fail_30m]"
+        ]
+      },
+      "lose-internal-overflow-credit": {
+        "outcome": "survived",
+        "selection": "holds-freeze-verdicts or reserved_internal_trace",
+        "witnesses": []
+      },
+      "ignore-latest-cashout-memo": {
+        "outcome": "survived",
+        "selection": "last_out_memo",
+        "witnesses": []
+      },
+      "round-instead-of-floor-percent": {
+        "outcome": "survived",
+        "selection": "builtin-txn.amount_pct_of_monthly_avg",
+        "witnesses": []
+      },
+      "ignore-beneficiary-target": {
+        "outcome": "survived",
+        "selection": "builtin-counterparty.mins_since_beneficiary_add or beneficiary-scopes",
+        "witnesses": []
+      },
+      "ignore-transfer-fraud-on-decline": {
+        "outcome": "detected",
+        "selection": "internal-immediate-and-payee-fraud or declined-payee-fraud",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[internal-immediate-and-payee-fraud]"
+        ]
+      },
+      "ignore-new-ast": {
+        "outcome": "detected",
+        "selection": "spoken-three-conditions or nested-five-levels",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[spoken-three-conditions]"
+        ]
+      }
+    }
+  },
+  "revised": {
+    "control_failures": [],
+    "mutants": {
+      "reversed-gte": {
+        "outcome": "detected",
+        "selection": "contract and gte",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[gte]",
+          "qa.tests.test_functional::test_contract[alternative-gte]"
+        ]
+      },
+      "no-debit": {
+        "outcome": "detected",
+        "selection": "holds-freeze-verdicts or available_never_negative",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[holds-freeze-verdicts]",
+          "qa.tests.test_synthetic::test_available_never_negative"
+        ]
+      },
+      "ignore-freeze": {
+        "outcome": "detected",
+        "selection": "holds-freeze-verdicts",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[holds-freeze-verdicts]"
+        ]
+      },
+      "reprocess-duplicate": {
+        "outcome": "detected",
+        "selection": "reverse-rush-duplicates-updates or history-includes-declines",
+        "witnesses": [
+          "qa.tests.test_concurrency::test_delivery[reverse-rush-duplicates-updates]",
+          "qa.tests.test_functional::test_contract[history-includes-declines-excludes-duplicates]"
+        ]
+      },
+      "ignore-payload-conflict": {
+        "outcome": "detected",
+        "selection": "reverse-rush-duplicates-updates or concurrent_conflict",
+        "witnesses": [
+          "qa.tests.test_concurrency::test_delivery[reverse-rush-duplicates-updates]",
+          "qa.tests.test_concurrency::test_concurrent_conflict"
+        ]
+      },
+      "reverse-priority": {
+        "outcome": "detected",
+        "selection": "priority-stop-disabled",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[priority-stop-disabled]"
+        ]
+      },
+      "reverse-id": {
+        "outcome": "detected",
+        "selection": "priority-stop-disabled",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[priority-stop-disabled]"
+        ]
+      },
+      "ignore-stop": {
+        "outcome": "detected",
+        "selection": "priority-stop-disabled or nested-five-levels",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[priority-stop-disabled]"
+        ]
+      },
+      "give-up-immediately": {
+        "outcome": "detected",
+        "selection": "gap-below-deadline",
+        "witnesses": [
+          "qa.tests.test_concurrency::test_delivery[gap-below-deadline]"
+        ]
+      },
+      "received-at-history": {
+        "outcome": "detected",
+        "selection": "card_30m or out_count_10m or official_night0",
+        "witnesses": [
+          "qa.tests.test_functional::test_official_night0",
+          "qa.tests.test_functional::test_history_keywords[card_30m]",
+          "qa.tests.test_functional::test_history_keywords[out_count_10m]"
+        ]
+      },
+      "received-at-capacity": {
+        "outcome": "detected",
+        "selection": "hour-uses-event-time",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[hour-uses-event-time]"
+        ]
+      },
+      "received-at-hour-fact": {
+        "outcome": "detected",
+        "selection": "builtin-txn.hour",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[builtin-txn.hour]"
+        ]
+      },
+      "exclude-window-edge": {
+        "outcome": "detected",
+        "selection": "card_30m or out_count_10m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[card_30m]",
+          "qa.tests.test_functional::test_history_keywords[out_count_10m]"
+        ]
+      },
+      "drop-new-payee-filter": {
+        "outcome": "detected",
+        "selection": "out_new_sum_90m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[out_new_sum_90m]"
+        ]
+      },
+      "drop-small-card-filter": {
+        "outcome": "detected",
+        "selection": "small_card_10m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[small_card_10m]"
+        ]
+      },
+      "raise-big-device-threshold": {
+        "outcome": "detected",
+        "selection": "dev_big_60m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[dev_big_60m]"
+        ]
+      },
+      "collapse-device-customer-key": {
+        "outcome": "detected",
+        "selection": "dev_fail_30m",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[dev_fail_30m]"
+        ]
+      },
+      "lose-internal-overflow-credit": {
+        "outcome": "detected",
+        "selection": "holds-freeze-verdicts or reserved_internal_trace",
+        "witnesses": [
+          "qa.tests.test_synthetic::test_reserved_internal_trace[41]",
+          "qa.tests.test_synthetic::test_reserved_internal_trace[81]",
+          "qa.tests.test_synthetic::test_reserved_internal_trace[113]"
+        ]
+      },
+      "ignore-latest-cashout-memo": {
+        "outcome": "detected",
+        "selection": "last_out_memo",
+        "witnesses": [
+          "qa.tests.test_functional::test_history_keywords[last_out_memo]"
+        ]
+      },
+      "round-instead-of-floor-percent": {
+        "outcome": "detected",
+        "selection": "builtin-txn.amount_pct_of_monthly_avg",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[builtin-txn.amount_pct_of_monthly_avg]"
+        ]
+      },
+      "ignore-beneficiary-target": {
+        "outcome": "detected",
+        "selection": "builtin-counterparty.mins_since_beneficiary_add or beneficiary-scopes",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[beneficiary-scopes]"
+        ]
+      },
+      "ignore-transfer-fraud-on-decline": {
+        "outcome": "detected",
+        "selection": "internal-immediate-and-payee-fraud or declined-payee-fraud",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[internal-immediate-and-payee-fraud]",
+          "qa.tests.test_functional::test_contract[declined-payee-fraud]"
+        ]
+      },
+      "ignore-new-ast": {
+        "outcome": "detected",
+        "selection": "spoken-three-conditions or nested-five-levels",
+        "witnesses": [
+          "qa.tests.test_functional::test_contract[spoken-three-conditions]"
+        ]
+      }
+    }
+  }
+}

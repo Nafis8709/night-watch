@@ -2,8 +2,52 @@
 
 from datetime import date, datetime
 
+OUT = ("TRANSFER", "MFS_CASHOUT", "CARD_TXN", "BILL_PAY")
+MONEY_IN = ("SALARY_CREDIT", "REMITTANCE_IN")
+MONEY = OUT + MONEY_IN
+TR, CASH, CARD, LOGIN = ("TRANSFER",), ("MFS_CASHOUT",), ("CARD_TXN",), ("LOGIN",)
+A, C, D, P, K = "account_id", "customer.id", "device_id", "counterparty.account_id", "card_id"
+
+# PS §7.3 and RL §2. An unlisted field in an otherwise valid delivery is ignored.
+EVENT_PATHS = {
+    "TRANSFER": "rail device_id geo memo counterparty.account_id counterparty.bank counterparty.name counterparty.first_seen",
+    "MFS_CASHOUT": "agent_id geo memo",
+    "CARD_TXN": "card_id entry_mode merchant.id merchant.category merchant.country",
+    "BILL_PAY": "biller_category",
+    "SALARY_CREDIT": "source",
+    "REMITTANCE_IN": "source_country",
+    "LOGIN": "device_id geo success",
+    "DEVICE_CHANGE": "old_device_id new_device_id",
+    "SIM_SWAP": "",
+    "PASSWORD_RESET": "device_id method",
+    "BENEFICIARY_ADD": "beneficiary.account_id beneficiary.bank beneficiary.name",
+    "ANALYST_VERDICT": "ref_seq verdict",
+}
+CUSTOMER_PATHS = {
+    "customer." + name
+    for name in (
+        "id",
+        "segment",
+        "age_band",
+        "account_age_days",
+        "last_active_days",
+        "avg_monthly_out",
+        "home_geo",
+    )
+}
+FIELDS_BY_TYPE = {}
+for kind, paths in EVENT_PATHS.items():
+    fields = set(paths.split()) | {"type"}
+    if kind != "ANALYST_VERDICT":
+        fields |= CUSTOMER_PATHS
+    if kind in MONEY:
+        fields |= {"amount", "account_id"}
+    FIELDS_BY_TYPE[kind] = fields
+
 
 def path(event, field):
+    if field not in FIELDS_BY_TYPE.get(event["type"], {"type"}):
+        return None
     for part in field.split("."):
         if not isinstance(event, dict):
             return None
@@ -13,11 +57,6 @@ def path(event, field):
 
 def timestamp(event):
     return datetime.fromisoformat(event["ts"])
-
-
-OUT = ("TRANSFER", "MFS_CASHOUT", "CARD_TXN", "BILL_PAY")
-A, C, D, P, K = "account_id", "customer.id", "device_id", "counterparty.account_id", "card_id"
-TR, CASH, CARD, LOGIN = ("TRANSFER",), ("MFS_CASHOUT",), ("CARD_TXN",), ("LOGIN",)
 
 
 def fail(e):
@@ -124,8 +163,9 @@ def fact(name, event, history, balance, fraud):
         return balance
     if name == "txn.hour":
         return timestamp(event).hour
-    if name == "txn.geo_is_home" and "geo" in event:
-        return event["geo"] == event["customer"]["home_geo"]
+    if name == "txn.geo_is_home":
+        geo = path(event, "geo")
+        return None if geo is None else geo == event["customer"]["home_geo"]
     if name == "txn.amount_pct_of_monthly_avg":
         return event["amount"] * 100 // max(1, event["customer"]["avg_monthly_out"])
     if event["type"] != "TRANSFER":

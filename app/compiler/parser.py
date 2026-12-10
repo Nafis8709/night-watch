@@ -49,7 +49,7 @@ REASONS = [
 REASON = "|".join(p for _, p in REASONS)
 IT = r"(?:it|this|that|the (?:payment|transaction|transfer|event|money|cash[- ]?out)|this (?:payment|transaction|transfer|one|event)|them)"
 DECISION = re.compile(
-    rf"\b(?<!account )(approved?|hold(?!s? (?:their|its|an) account)|held(?! (?:at|in|with|by)\b)|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
+    rf"\b(?<!account )(?!(?:approved|held|declined) (?:(?:earlier|previous|outgoing|card|bill|mfs) )*(?:payment|transfer|transaction|cash[- ]?out))(approved?|hold(?!s? (?:their|its|an) account)|held(?! (?:at|in|with|by)\b)|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
     rf"(?:,? ?(?:as|with|for|under|and (?:treat|mark|record) it as) (?:an? |it as )?(?:case of |suspected )?({REASON}))?(?: for (?:the |our )?analysts?)?"
 )
 FREEZE = re.compile(r"\bfreez(?:e|ing) (?:the|this|that|their) account\b(?: too| as well)?")
@@ -348,7 +348,7 @@ def find_leaves(tokens, t):
             out.append(tokens[i])
             i += 1
             continue
-        text, found, end = "", None, i
+        text, found, end, unlisted = "", None, i, None
         for j in range(i, min(i + 10, len(tokens))):
             kind, value = tokens[j].kind, tokens[j].value
             if kind == "words":
@@ -368,6 +368,8 @@ def find_leaves(tokens, t):
             if known(candidate):
                 found, end = candidate, j
                 break
+            if candidate and not unlisted:
+                unlisted = candidate, j
         if found:
             # Trailing words that only refine the same comparison, such as ", counting this one too".
             j = end + 1
@@ -393,6 +395,11 @@ def find_leaves(tokens, t):
             else:
                 out.append(Token("leaf", {"all": [*extra, found]} if extra else found))
             i = end + 1
+            continue
+        if unlisted:  # a whole comparison, about something the table does not define
+            out.append(Token("leaf", unlisted[0]))
+            doubts += 1
+            i = unlisted[1] + 1
             continue
         words = LEADING.sub("", tokens[i].value + " ").strip()
         alone = read(words)

@@ -188,17 +188,46 @@ THIS_TOO = (
 NOT_THIS = (
     r"\bleav\w+ (?:this|the current) \w+(?: \w+)? out\b|"
     r"(?:not|without|excluding|never|leaving out|apart from)[^,;]*\b(?:this|the current) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)"
-    r"|(?:this|the current) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)[^,;]*(?:not|does not|excluded|left out)"
+    r"|(?:this|the current) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)[^,;]*(?:not (?:counted|included|being|to be|part)|does not|excluded|left out)"
 )
 
 
-def includes_current(text):
+def counts_current(text):
+    """True or False when the text says whether the current event counts, None when it does not say."""
     text = re.sub(
         r"\b(?:before|preceding|prior to|up to|to|until) (?:this|the current) (?:one|event|\w+)",
         " ",
         text,
     )
-    return has(text, THIS_TOO) and not has(text, NOT_THIS)
+    if has(text, NOT_THIS):
+        return False
+    return True if has(text, THIS_TOO) else None
+
+
+def includes_current(text):
+    return counts_current(text) is True
+
+
+# Scopes and filters that no feature of the table has (RL 1.6, item 5).
+UNLISTED = (
+    r"\b(?:same|this) (?:\w+ )?(?:merchant|shop|store|seller|agent|bank|city|place|district|location|country|category|biller|rail|memo)\b",
+    r"\b(?:at|with|through|by|from) the (?:merchant|shop|store|seller|agent)\b",
+    r"\b(?:online|pos|in[- ]store|npsb|rtgs|beftn|internal|declined|approved|rejected|refused|held) (?:earlier |previous )?(?:\w+ )?(?:payments|transfers|cash[- ]?outs)\b",
+)
+
+
+def history_subject(text, window):
+    """The feature that the text describes, or UNDEFINED when the table has none with exactly those properties."""
+    name = closest_feature(text, window)
+    feature = FEATURES.get(name)
+    if not feature:
+        return name
+    said = counts_current(text)
+    if has(text, *UNLISTED) or (said is not None and said != feature.current):
+        return UNDEFINED
+    if feature.agg != "distinct" and has(text, r"\b(?:to|by|for) (?:the same|this) (?:payee|recipient|receiving account)\b"):
+        return UNDEFINED
+    return name
 
 
 def same_key(text, field):
@@ -242,7 +271,7 @@ def pick(agg, types, window, key=None, where=None, current=None):
     return found[0][0] if found else UNDEFINED
 
 
-def history_subject(text, window):
+def closest_feature(text, window):
     """A count, sum, maximum or distinct count over a window."""
     current = includes_current(text)
     types = types_in(text)
@@ -665,6 +694,8 @@ def leaf(text, quoted, lists, previous=None):
             fact = pronoun
         elif window is None and FEATURES.get(fact) and FEATURES[fact].agg == "minutes_since" and not has(rest, r"\bminutes?\b") and not pronoun:
             fact = UNDEFINED  # a distance or a number of something else
+        elif FEATURES.get(fact) and FEATURES[fact].agg in ("count", "distinct") and has(without, r"cmp\s+taka"):
+            fact = UNDEFINED  # "payments of 500 Taka or less": a filter that the table does not have
         if fact == "counterparty.is_new" and has(without, r"cmp\s+taka") and not has(without, r"\bpayees\b|\brecipients\b|\bthose\b"):
             amount = {"fact": "event.amount", "op": op, "value": value}
             return {"all": [amount, {"fact": fact, "op": "eq", "value": implicit_boolean(fact, without)}]}

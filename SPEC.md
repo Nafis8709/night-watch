@@ -41,3 +41,4 @@ Order: JSON object, envelope, known type, session exists, type fields, accounts.
 - A5 The wait for a missing seq starts when the service receives the first later event and lasts exactly `gap_timeout_ms`.
 - A6 A condition with a clear outcome but wording that matches nothing in the keyword table reads a missing fact (RL §1.4), so that rule never matches and the rest of the ruleset stays in force. The log names it. 422 is kept for texts without a recognisable outcome.
 - A7 Card payments are counted per card only. A count of card payments per customer or account is not in the table, so it is missing (RL §1.6, item 5). A customer owns one account, so counts of outgoing payments said for the customer use the account keyword.
+- A8 A count, sum or maximum whose scope, filter or inclusion of the current event differs from every keyword is missing (RL §1.6, item 5), never the closest keyword.

@@ -11,3 +11,7 @@ The reports in this folder describe commit `2f96d2d`. All five issues were repro
 | NW-005 card count per customer | Fixed |
 
 The fixed wordings are also covered by `tests/test_compiler.py`. On Windows, set `PYTHONUTF8=1` before running this suite.
+
+## Second round (ADVERSARIAL_RUN.md)
+
+The three findings (card payments counted or compared per merchant, and the 20-minute bill count including the current event) were reproduced and fixed. They had one cause: a history description was matched to the closest keyword even when its scope, filter or inclusion of the current event differed. Such a description now reads a missing fact (RL §1.6, item 5). `tests/test_compiler.py` covers 34 wordings of this kind.

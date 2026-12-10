@@ -103,6 +103,10 @@ class Scenario:
         )
 
     def item(self, e, rules=None, fails=False):
+        if self.night.events and (e["seq"] <= self.night.events[-1]["seq"] or e["ts"] <= self.night.events[-1]["ts"]):
+            raise ValueError(f"{self.name}: the oracle expects unique events in increasing seq and ts")
+        if e["received_at"] < e["ts"]:
+            raise ValueError(f"{self.name}: received_at must be at or after ts")
         if rules is not None:
             self.rules[str(e["seq"])] = rules
         return delivery(e, self.night.accept(e, rules, fails))

@@ -1,10 +1,6 @@
 import asyncio
-import os
-from pathlib import Path
 
-from qa.http import ROOT, client, dump, run_case
-
-ARTIFACTS = Path(os.getenv("QA_ARTIFACTS", str(ROOT / "failures")))
+from qa.http import ARTIFACTS, client, dump, run_case
 
 
 async def evaluate(case):
