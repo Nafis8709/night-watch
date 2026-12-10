@@ -126,8 +126,8 @@ NUMBER = r"(-?\d+)"
 def numeric_operator(text):
     """Return (op, value, text without the comparison) for the boundary phrases of section 1.7."""
     for op, pattern in (
-        ("lte", rf"\blte(-?\d+)\b"),
-        ("gte", rf"\bgte(-?\d+)\b"),
+        ("lte", r"\blte(-?\d+)\b"),
+        ("gte", r"\bgte(-?\d+)\b"),
         (
             "lte",
             rf"\b(?:no|not) (?:more|greater|higher|larger|later) than (?:the number )?{NUMBER}",
@@ -393,6 +393,8 @@ def field_subject(text):
         if has(text, r"categor|sells?|kind|type|sort"):
             return "event.merchant.category"
         return "event.merchant.id"
+    if has(text, r"(?:type|kind) of (?:this |the )?event|event type"):
+        return "event.type"
     if has(text, r"\bbill(?:er)?s?\b") and (has(text, r"categor|kind|type|sort|what") or has(text, r"\bq\d|\blist\d")):
         return "event.biller_category"
     if has(text, r"\bagent\b"):
@@ -558,6 +560,9 @@ def leaf(text, quoted, lists, previous=None):
             fact = subject_of(subject_text, window) or pronoun
             if items and all(type_of(re.sub(r"^(?:an?|the) ", "", i)) for i in items):
                 fact = "event.type"
+            for field in ENUMS:
+                if items and all(enum_value(field, i) and not re.match(r"q\d", i) for i in items):
+                    fact = field  # "one of these segments: STUDENT, GENERAL"
             if fact is None:
                 return None
             return {"fact": fact, "op": op, "value": typed_list(fact, items, quoted)}

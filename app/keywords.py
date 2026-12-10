@@ -15,14 +15,44 @@ PAYEE = "counterparty.account_id"
 
 EVENT_FIELDS = frozenset(
     "event." + f
-    for f in (
-        "type amount account_id customer.id customer.segment customer.age_band "
-        "customer.account_age_days customer.last_active_days customer.avg_monthly_out customer.home_geo "
-        "geo device_id rail memo counterparty.account_id counterparty.bank counterparty.name "
-        "counterparty.first_seen agent_id card_id merchant.id merchant.category merchant.country "
-        "entry_mode biller_category source source_country success old_device_id new_device_id method "
-        "beneficiary.account_id beneficiary.bank beneficiary.name ref_seq verdict"
-    ).split()
+    for f in [
+        "type",
+        "amount",
+        "account_id",
+        "customer.id",
+        "customer.segment",
+        "customer.age_band",
+        "customer.account_age_days",
+        "customer.last_active_days",
+        "customer.avg_monthly_out",
+        "customer.home_geo",
+        "geo",
+        "device_id",
+        "rail",
+        "memo",
+        "counterparty.account_id",
+        "counterparty.bank",
+        "counterparty.name",
+        "counterparty.first_seen",
+        "agent_id",
+        "card_id",
+        "merchant.id",
+        "merchant.category",
+        "merchant.country",
+        "entry_mode",
+        "biller_category",
+        "source",
+        "source_country",
+        "success",
+        "old_device_id",
+        "new_device_id",
+        "method",
+        "beneficiary.account_id",
+        "beneficiary.bank",
+        "beneficiary.name",
+        "ref_seq",
+        "verdict",
+    ]
 )
 
 BUILTINS = frozenset(

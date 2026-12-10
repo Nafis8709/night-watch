@@ -238,7 +238,7 @@ def join_types(m):
 # ---- cutting into tokens ---------------------------------------------------------
 
 THINGS = r"(?:things?|conditions?|checks?|points?|facts?|statements?|signs?|tests?|parts?|items?|of (?:these|them|the following))"
-HOLD = r"(?:(?:is|are|must be|has to be|have to be|be|being) )?(?:all )?(?:true|met|satisfied|hold|holds|apply|applies|happen|happens|come together|the case|line up|fit|so)"
+HOLD = r"(?:(?:is|are|must be|has to be|have to be|be|being) )?(?:all )?(?:true|met|satisfied|hold|holds|apply|applies|happen|happens|come together|the case|line up|fit|so|(?:enough|sufficient|needed|required)(?: to)?(?: #)*)"
 STRUCTURE = re.compile(
     "|".join(
         (
@@ -248,7 +248,7 @@ STRUCTURE = re.compile(
             rf"(?P<all>\b(?:all|each|every one)(?: (?P<alln>{COUNT}))?(?: of)?(?: (?:these|the following|those|them|the))?(?: (?P<alln2>{COUNT}))?(?: {THINGS})?(?: (?:below|here))?(?: {HOLD})?(?: together| at once)? ?:|\b(?:these |the following )?(?P<alln3>{COUNT}) {THINGS}(?: \w+){{0,5}} ?:|\b(?:these|the following)(?: {THINGS})?(?: {HOLD})?(?: together)? ?:)",
             r"(?P<either>\beither\b)",
             r"(?P<both>\bboth(?: of (?:these|the following)(?: \w+){0,3} ?:)?(?! ends| of (?:those|them)))",
-            r"(?P<and>\band\b|\bplus\b|\bbut\b)",
+            r"(?P<and>\band\b|\bplus\b|\bbut\b|\bwhile\b|\bwhereas\b|\balthough\b)",
             r"(?P<or>\bor\b)",
             r"(?P<sep>[,;:.()#])",
         )
@@ -382,10 +382,13 @@ class Nesting:
 
     def peek_separator(self):
         """(connecting word or None, position after the separators)."""
+        self.sentence_ends = False
         word, j = None, self.i
         while j < len(self.tokens) and self.tokens[j].kind in ("sep", "and", "or"):
             if self.tokens[j].kind != "sep":
                 word = self.tokens[j].kind
+            elif self.tokens[j].value == ".":
+                self.sentence_ends = True
             j += 1
         return word, j
 
@@ -451,6 +454,8 @@ class Nesting:
             items.append(item)
             if (count and len(items) >= count) or after >= len(self.tokens):
                 break
+            if kind == "all" and closed and self.sentence_ends:
+                break  # "both A and B. If that holds, and C ...": the pair ended with its sentence
             if found is None:
                 if closed and not count:
                     break
