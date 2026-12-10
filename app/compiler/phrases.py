@@ -55,6 +55,8 @@ def types_in(text):
             rest = re.sub(rf"\b(?:{pattern})\b", " ", rest)
     if has(rest, r"\b(?:log(?:ged|ging|s)?|sign(?:ed|ing|s)?) ?(?:in|on)\b"):
         found.add("LOGIN")
+    if has(rest, r"\btransferr(?:ed|ing)\b"):
+        found.add("TRANSFER")
     if has(rest, r"\bcash(?:ed|ing)? out\b"):
         found.add("MFS_CASHOUT")
     return found
@@ -124,7 +126,8 @@ NUMBER = r"(-?\d+)"
 
 
 def numeric_operator(text):
-    """Return (op, value, text without the comparison) for the boundary phrases of section 1.7."""
+    """Return (op, value, text without the comparison) for the first boundary phrase of section 1.7."""
+    found = None
     for op, pattern in (
         ("lte", r"\blte(-?\d+)\b"),
         ("gte", r"\bgte(-?\d+)\b"),
@@ -146,9 +149,12 @@ def numeric_operator(text):
         ("lt", rf"\b(?:less|fewer|lower|smaller) than (?:the number )?{NUMBER}"),
     ):
         m = re.search(pattern, text)
-        if m:
-            return op, int(m[1]), text[: m.start()] + " cmp " + text[m.end() :]
-    return None
+        if m and (found is None or m.start() < found[1].start()):
+            found = op, m
+    if found is None:
+        return None
+    op, m = found
+    return op, int(m[1]), text[: m.start()] + " cmp " + text[m.end() :]
 
 
 # ---- windows ---------------------------------------------------------------
@@ -171,14 +177,16 @@ def find_window(text):
 
 # ---- subjects --------------------------------------------------------------
 
-FAILED = r"\bfail\w*|unsuccessful\w*|did not (?:work|succeed|go through)|was not successful|not work(?:ed)?\b|wrong password"
+FAILED = r"\bfail\w*|unsuccessful\w*|did not (?:work|succeed|go through)|was not successful|not work(?:ed)?\b|wrong password|log[- ]?ins? wrong|wrong log[- ]?ins?|incorrect\w*"
 THIS_TOO = (
+    r"\b(?:this|the current) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment) (?:together|along|combined|taken together) with\b|"
     r"(?:count|includ|with|plus|add|together)\w*[^,;]*\b(?:this|the current|the present) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)"
     r"(?! (?:is |are )?(?:not|excluded))|this (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment|current one)"
     r"(?: itself)? (?:included|counted|also counts|counts|too|as well)|\bthe current (?:one|event|payment|transfer|transaction|cash[- ]?out)"
     r"[^,;]*(?:includ|count|too)|includ\w* the current|count\w* the current"
 )
 NOT_THIS = (
+    r"\bleav\w+ (?:this|the current) \w+(?: \w+)? out\b|"
     r"(?:not|without|excluding|never|leaving out|apart from)[^,;]*\b(?:this|the current) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)"
     r"|(?:this|the current) (?:one|event|payment|transfer|transaction|cash[- ]?out|card payment)[^,;]*(?:not|does not|excluded|left out)"
 )
@@ -352,7 +360,7 @@ def field_subject(text):
         return "event.counterparty.account_id"
     if has(text, r"\baccount (?:still |only |currently |now )*(?:holds?|held|has|had)(?: only| just)?\s+cmp\s+taka"):
         return "account.balance"
-    payee = r"\bpayee|\brecipient|\breceiver|receiving account|\bcounterparty"
+    payee = r"\bpayee|\brecipient|\breceiver|receiving account|account (?:receiving|being paid)|\bcounterparty"
     if has(text, OWNED):
         return UNDEFINED
     if has(text, r"percent|%|share of|times 100|multiplied by 100|x 100|proportion"):
@@ -364,7 +372,7 @@ def field_subject(text):
         return "event.customer.avg_monthly_out"
     if has(
         text,
-        r"\bbalance\b|still (?:spend|have|had)|could (?:still )?spend|available (?:money|funds)|left to spend|spendable",
+        r"\bbalance\b|still (?:spend|have|had)|could (?:still )?spend|\bavailable\b|left to spend|spendable",
     ):
         return "account.balance"
     if has(text, r"\bhour\b|\bclock\b|o'clock"):
@@ -384,7 +392,7 @@ def field_subject(text):
         return "counterparty.is_new"
     if has(
         text,
-        r"opened|account (?:is|has been|was) .*\bold\b|age of the (?:customer's |customer )?account|account(?:'s|s)? age|days old|old is the account|account age",
+        r"opened|\baccount (?:has|had) (?:only |already )?been open\b|account (?:is|has been|was) .*\bold\b|age of the (?:customer's |customer )?account|account(?:'s|s)? age|days old|old is the account|account age",
     ):
         return "event.customer.account_age_days"
     if has(text, r"\bactive\b|\binactive\b|activity|dormant|idle|last used"):
@@ -403,10 +411,10 @@ def field_subject(text):
         return "event.type"
     if has(text, r"\bbill(?:er)?s?\b") and (has(text, r"categor|kind|type|sort|what") or has(text, r"\bq\d|\blist\d")):
         return "event.biller_category"
-    if has(text, r"\bagent\b"):
+    if has(text, r"\bagents?\b|\bcash (?:was |is |being )*(?:paid|handed|given) out\b"):
         return "event.agent_id"
     if has(text, payee):
-        if has(text, r"\bbank(?:s|ed|ing)?\b"):
+        if has(text, r"\bbank(?:s|ed|ing)?\b|\bheld (?:at|in|with)\b"):
             return "event.counterparty.bank"
         if has(text, r"\bname|\bcalled\b"):
             return "event.counterparty.name"
@@ -511,6 +519,17 @@ def subject_of(text, window):
 
 
 BARE = r"^\s*(?:(?:that|then|if|and|or|also|is|was|be) )*(?:[gl]te-?\d+|(?:at least|at most|no more than|no less than|more than|less than) -?\d+)(?: taka| minutes?| days?| percent| times)?(?: ago)?\s*$"
+BARE_RE = re.compile(BARE)
+TEXT_FACTS = {
+    "event.device_id",
+    "event.card_id",
+    "event.agent_id",
+    "event.merchant.id",
+    "event.counterparty.account_id",
+    "f.new_device",
+    "f.last_memo",
+    "f.last_out_memo",
+}
 HAPPENED = {"f.new_device": "device change", "f.last_reset_method": "password reset"}
 
 
@@ -606,7 +625,16 @@ def leaf(text, quoted, lists, previous=None):
         op, value, without = number
         subject = without + subject_text[len(rest) :]
         fact = subject_of(subject, window) or pronoun
-        if fact in BOOLEAN and op not in ("eq", "neq"):
+        if BARE_RE.search(text) and pronoun:
+            fact = pronoun
+        elif window is None and FEATURES.get(fact) and FEATURES[fact].agg == "minutes_since" and not has(rest, r"\bminutes?\b") and not pronoun:
+            fact = UNDEFINED  # a distance or a number of something else
+        if fact == "counterparty.is_new" and has(without, r"cmp\s+taka") and not has(without, r"\bpayees\b|\brecipients\b|\bthose\b"):
+            amount = {"fact": "event.amount", "op": op, "value": value}
+            return {"all": [amount, {"fact": fact, "op": "eq", "value": implicit_boolean(fact, without)}]}
+        if fact in TEXT_FACTS:
+            return None  # a boundary never fits a text: the comparison goes on
+        if fact in BOOLEAN:
             return None  # "20000 Taka or more to payees it had never paid before, in the 90 minutes ..."
         if fact is None and has(without, r"cmp taka|cmp$|taka"):
             fact = "event.amount"
@@ -704,16 +732,27 @@ def implied(text, found):
         if m and not has(text, r"\bnot (?:an? )?(?:elderly|salaried|business|general|student|expat)"):
             extra.append({"fact": "event.customer.segment", "op": "eq", "value": enum_value("event.customer.segment", m[0])})
     if "event.rail" not in facts:
-        m = re.search(r"\b(?:by|over|via|through|using|on) (?:the )?(npsb|beftn|rtgs)\b", text)
-        if m:
-            extra.append({"fact": "event.rail", "op": "eq", "value": m[1].upper()})
+        m = re.search(
+            r"\b(?:by|over|via|through|using|on) (?:the )?(npsb|beftn|rtgs)\b|\b(npsb|beftn|rtgs|internal) (?:transfers?|payments?)\b", text
+        )
+        if m and not has(text, r"\bnot (?:\w+ ){0,3}(?:npsb|beftn|rtgs|internal)\b"):
+            extra.append({"fact": "event.rail", "op": "eq", "value": (m[1] or m[2]).upper()})
+    if "event.entry_mode" not in facts and find_window(text)[0] is None and not has(text, r"\bnot (?:\w+ ){0,3}(?:online|pos|point)\b|\bwhether\b"):
+        mode = enum_value("event.entry_mode", text)
+        if mode:
+            extra.append({"fact": "event.entry_mode", "op": "eq", "value": mode})
+    if facts.isdisjoint({"event.amount", None}) and find_window(text)[0] is None:
+        first = numeric_operator(text)
+        second = first and numeric_operator(first[2])
+        if second and has(second[2], r"\b(?:payment|transfer|cash[- ]?out|bill|amount|sends?|pays?|paying|sending)\b.*\bcmp\s+taka"):
+            extra.append({"fact": "event.amount", "op": second[0], "value": second[1]})
     if "event.type" not in facts and find_window(text)[0] is None:
         m = re.search(
-            r"^\s*(?:if |when )?(?:it is |this is )?an? ((?:mfs )?cash-?out|card payment|bill payment) (?:that|which|of|for|worth)\b|\bon an? (card payment|bill payment|(?:mfs )?cash-?out)\s*$",
+            r"^\s*(?:if |when |for )?(?:it is |this is )?(?:an? )?((?:mfs )?cash-?outs?|card payments?|bill payments?|(?:internal |npsb |rtgs |beftn )?transfers?) (?:that|which|of|for|worth|made|where|when|to|with)\b|\bon an? (card payment|bill payment|(?:mfs )?cash-?out)\s*$",
             text,
         )
         if m:
-            extra.append({"fact": "event.type", "op": "eq", "value": type_of(m[1] or m[2])})
+            extra.append({"fact": "event.type", "op": "eq", "value": type_of(re.sub(r"^(?:internal|npsb|rtgs|beftn) ", "", m[1] or m[2]))})
     return extra
 
 

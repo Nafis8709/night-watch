@@ -16,6 +16,20 @@ ALWAYS_MISSING = {f for f, _ in ONLY_ON_OTHER_EVENTS} | {"event.beneficiary.bank
 HERE = Path(__file__).parent
 
 
+ONLY_ON = {
+    "TRANSFER": ("counterparty.", "event.counterparty.", "event.rail", "f.senders", "f.payers", "f.cp_senders"),
+    "CARD_TXN": ("event.merchant.", "event.entry_mode", "event.card_id", "f.card"),
+    "MFS_CASHOUT": ("event.agent_id",),
+    "BILL_PAY": ("event.biller_category",),
+}
+
+
+def implied_type(cond, siblings):
+    """True for "it is a transfer" next to a comparison that only a transfer can satisfy."""
+    prefixes = ONLY_ON.get(cond["value"], ()) if cond.get("fact") == "event.type" and cond["op"] == "eq" else ()
+    return any(str(c.get("fact", "")).startswith(prefixes) and c["op"] != "is_missing" for c in siblings) if prefixes else False
+
+
 def canonical(cond):
     """A form in which equal meanings compare equal: order and redundant grouping removed."""
     if "not" in cond:
@@ -30,6 +44,8 @@ def canonical(cond):
             value = sorted(json.dumps(v, ensure_ascii=False) for v in value)
         return ("leaf", fact, op, json.dumps(value, ensure_ascii=False))
     kind = "all" if "all" in cond else "any"
+    if kind == "all":
+        cond = {"all": [c for c in cond["all"] if not implied_type(c, cond["all"])]}
     items = sorted({canonical(c) for c in cond[kind]}, key=repr)
     return items[0] if len(items) == 1 else (kind, tuple(items))
 

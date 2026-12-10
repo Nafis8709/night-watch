@@ -48,7 +48,7 @@ REASONS = [
 REASON = "|".join(p for _, p in REASONS)
 IT = r"(?:it|this|that|the (?:payment|transaction|transfer|event|money|cash[- ]?out)|this (?:payment|transaction|transfer|one|event)|them)"
 DECISION = re.compile(
-    rf"\b(?<!account )(approved?|hold|held|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
+    rf"\b(?<!account )(approved?|hold|held(?! (?:at|in|with|by)\b)|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
     rf"(?:,? ?(?:as|with|for|under|and (?:treat|mark|record) it as) (?:an? |it as )?(?:case of |suspected )?({REASON}))?(?: for (?:the |our )?analysts?)?"
 )
 FREEZE = re.compile(r"\bfreez(?:e|ing) (?:the|this|that|their) account\b(?: too| as well)?")
@@ -130,6 +130,14 @@ OF_THESE = r"(?: (?:these (?:\w+ )?\w+s(?=:)|these|the following|those|this list
 PLAIN = rf"(?:an? |the )?(?:{ANY_TYPE}|{ANY_ENUM})(?: customers?| famil(?:y|ies)| transfers?| payments?)?"
 
 
+def list_noun(m):
+    """What "one of these MFS agents: ..." is about."""
+    lead = m[0][: m.start(1) - m.start(0)]
+    return re.sub(
+        r"\b(?:any|either|one|none|not|neither|of|these|the|following|those|this|list|values?|number|string|boolean)\b|[:,]", " ", lead
+    ).strip()
+
+
 def normalise(t):
     s = t.text
     s = re.sub(
@@ -188,12 +196,12 @@ def normalise(t):
     )
     s = re.sub(
         rf"\b(?:none|not any|not one|neither) of{OF_THESE},? ?:? ?{values}",
-        lambda m: f"noneof {t.new_list(t.split_items(m[1]))} ",
+        lambda m: f"{list_noun(m)} noneof {t.new_list(t.split_items(m[1]))} ",
         s,
     )
     s = re.sub(
         rf"\b(?:any |either )?(?:one|any) of{OF_THESE},? ?:? ?{values}",
-        lambda m: f"oneof {t.new_list(t.split_items(m[1]))} ",
+        lambda m: f"{list_noun(m)} oneof {t.new_list(t.split_items(m[1]))} ",
         s,
     )
     plain = rf"({PLAIN}(?:{SEP}{PLAIN})*)"
@@ -230,6 +238,8 @@ def normalise(t):
 
 def join_types(m):
     parts = [re.sub(r"^(?:an? |the |any )?(?:earlier |previous )?", "", p) for p in re.split(r",? (?:or|and) |, ?", m[1])]
+    if re.match(r"an? ", m[1].strip()) and parts[-1].endswith("s"):
+        return m[0]  # "this is a card payment or transfers to new payees already total ...": two comparisons
     codes = [type_of(p) for p in parts]
     if None in codes:
         return m[0]
@@ -296,6 +306,11 @@ MODIFIER = re.compile(
 )
 
 
+REMARK = re.compile(
+    r"(?:(?:that|this|the) (?:count|total|sum|number|figure) (?:also )?(?:includ|count|exclud|leav|does not)|(?:includ|count|exclud|leav)\w+ (?:this|the current)\b)"
+)
+
+
 COMPARISON = re.compile(r"\b[gl]te-?\d|\b(?:at least|at most|more than|less than) -?\d|containsany|oneof|noneof|ismissing|\bq\d|\bequals?\b")
 
 
@@ -344,6 +359,8 @@ def find_leaves(tokens, t):
             while j < len(tokens):
                 k = j
                 while k < len(tokens) and tokens[k].kind == "sep" and tokens[k].value in ",()":
+                    k += 1
+                if k + 1 < len(tokens) and tokens[k].kind == "and" and REMARK.match(str(tokens[k + 1].value)):
                     k += 1
                 if k == j or k >= len(tokens) or tokens[k].kind != "words" or not MODIFIER.search(tokens[k].value) or read(tokens[k].value):
                     break
