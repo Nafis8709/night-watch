@@ -50,7 +50,7 @@ Set `NIGHT0` to the path of the organisers' practice night to replay it as well.
 
 1. **Validation** (`app/validation.py`): a schema table per event type; every error has the status and code of the contract.
 2. **Ordering** (`app/night.py`): each session has one queue and one runner, so events of a night are processed strictly by `seq`, however they arrive. A missing `seq` is given up after the gap timeout. Duplicates get the stored first answer.
-3. **Rule compiler** (`app/compiler/`): a hand-written parser. It takes the outcome out of the text, cuts the rest into comparisons, links each one to a keyword, and rebuilds the nesting of "both", "either" and lists. No AI service is called at run time, so compiling takes milliseconds and gives the same result every time.
+3. **Rule compiler** (`app/compiler/`): a hand-written parser. It takes the outcome out of the text, cuts the rest into comparisons, links each one to a keyword, and rebuilds the nesting of "both", "either" and lists. It was measured on more than 1,200 practice rule texts (`tests/corpus_*.jsonl`). No AI service is called at run time, so compiling takes milliseconds and gives the same result every time.
 4. **Rule engine** (`app/rules.py`): evaluates compiled rules with strict types and the official meaning of missing facts.
 5. **Keywords** (`app/keywords.py`): every feature of the keyword table as one line of data, computed from the night's history.
 6. **Ledger** (`app/night.py`): balances, holds, hourly analyst capacity, freezes and verdicts.
@@ -65,7 +65,7 @@ Python 3.14, Starlette, Uvicorn, Docker, hosted on Railway.
 
 ## AI tools used
 
-- **Claude Code** (Anthropic, Claude Opus 5.5): design, code, tests and review, directed by the team.
+- **Claude Code** (Anthropic, Claude Opus 5.5): design, code, tests, the practice rule texts and review, directed by the team.
 
 ## Credits
 

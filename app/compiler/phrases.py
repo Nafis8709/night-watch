@@ -539,6 +539,17 @@ TEXT_FACTS = {
 HAPPENED = {"f.new_device": "device change", "f.last_reset_method": "password reset"}
 
 
+def with_window(feature, window):
+    """ "2 or more times in the 20 minutes ... and 5 or more times in the 60 minutes ...": the same count, another window."""
+    f = FEATURES[feature]
+    same = [
+        n
+        for n, g in FEATURES.items()
+        if (g.agg, g.types, g.key, g.field, g.where, g.current, g.window) == (f.agg, f.types, f.key, f.field, f.where, f.current, window)
+    ]
+    return same[0] if same else UNDEFINED
+
+
 def sum_for(feature):
     """The total that goes with a count of the same payments: "number 3 or more and add up to 40000 Taka"."""
     f = FEATURES[feature]
@@ -563,6 +574,7 @@ def leaf(text, quoted, lists, previous=None):
     pronoun = previous if previous and has(text, PRONOUN, BARE) else None
     if previous in HAPPENED and has(
         text,
+        r"^\s*(?:and |also )*(?:happened|took place|came|was done)\b.*minutes? ago",
         r"^\s*(?:(?:and|that|then|also) )*(?:it|that|this|which|change|reset|the \w+) (?:\w+ )?(?:happened|was|took place|came|occurred)\b.*minutes? ago",
     ):
         return leaf(f"minutes since {HAPPENED[previous]} {text}", quoted, lists)
@@ -571,6 +583,12 @@ def leaf(text, quoted, lists, previous=None):
         number = numeric_operator(rest)
         if total and number:
             return {"fact": total, "op": number[0], "value": number[1]}
+    if previous in FEATURES and window is not None:
+        number = numeric_operator(rest)
+        if number and not re.sub(
+            r"\b(?:cmp|taka|times?|win|in|before|this|that|the|one|event|it|and|also|or|by|has|have|had|then)\b|[\s,]", "", number[2]
+        ):
+            return {"fact": with_window(previous, window), "op": number[0], "value": number[1]}
     if previous in FEATURES and FEATURES[previous].key == "device_id" and window is not None and same_key(rest, None) is None:
         rest += " same device "
 
@@ -758,6 +776,8 @@ def implied(text, found):
             r"^\s*(?:if |when |for )?(?:it is |this is )?(?:an? )?((?:mfs )?cash-?outs?|card payments?|bill payments?|(?:internal |npsb |rtgs |beftn )?transfers?) (?:that|which|of|for|worth|made|where|when|to|with)\b|\b(?:on|as) an? (card payment|bill payment|(?:mfs )?cash-?out)\s*$",
             text,
         )
+        if not m and facts & {"event.amount", "txn.amount_pct_of_monthly_avg"}:
+            m = re.search(r"\b(?:an?|this(?! transfer)) ((?:mfs )?cash-?out|card payment|bill payment|transfer) (?:of|for|worth|is)\b()", text)
         if not m and has(text, r"\bpay(?:s|ing) (?:a|the|their) bill\b"):
             extra.append({"fact": "event.type", "op": "eq", "value": "BILL_PAY"})
         if m:
