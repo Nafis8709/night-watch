@@ -57,7 +57,7 @@ def types_in(text):
         found.add("LOGIN")
     if has(rest, r"\btransferr(?:ed|ing)\b"):
         found.add("TRANSFER")
-    if has(rest, r"\bcash(?:ed|ing)? out\b"):
+    if has(rest, r"\bcash(?:ed|ing)? out\b|\b(?:withdr[ae]w\w*|t[ao]ken?|took|taking) (?:out )?cash\b|\bcash (?:taken out|withdrawals?|withdrawn)\b"):
         found.add("MFS_CASHOUT")
     return found
 
@@ -461,6 +461,10 @@ def field_subject(text):
         return "event.counterparty.account_id"
     home = r"\bhome\b|\busual(?:ly)? (?:city|place|district|location|area|town|geo)|usual"
     if has(text, home):
+        if has(text, r"^\s*(?:the |this )?customer's (?:usual|home) (?:city|district|place|location|town|area) (?:is|was) ") and not has(
+            text, r"\btrue\b|\bfalse\b"
+        ):
+            return "event.customer.home_geo"
         if has(text, r"\bq\d|\blist\d") and not has(text, r"\btrue\b|\bfalse\b|\bwhether\b"):
             return "event.customer.home_geo"
         return "txn.geo_is_home"
@@ -475,6 +479,8 @@ def field_subject(text):
         return "event.entry_mode"
     if has(text, r"\bdevice\b"):
         return "event.device_id"
+    if has(text, r"^\s*(?:the |this )?card (?:that was |being )?used(?: for (?:this|the) (?:payment|event))? (?:is|was) "):
+        return "event.card_id"
     if has(text, r"\bcard\b") and has(text, r"\bq\d|\blist\d") and not has(text, r"type|kind"):
         return "event.card_id"
     if has(
@@ -609,6 +615,9 @@ def leaf(text, quoted, lists, previous=None):
     window, rest = find_window(text)
 
     pronoun = previous if previous and has(text, PRONOUN, BARE) else None
+    m = re.search(r"^\s*(?:and )?(?:by|through|using|via|with) (q\d+)\s*$", text)
+    if previous == "f.mins_since_reset" and m:
+        return {"fact": "f.last_reset_method", "op": "eq", "value": quoted[m[1]]}
     if previous in HAPPENED and has(
         text,
         r"^\s*(?:and |also )*(?:happened|took place|came|was done)\b.*minutes? ago",
@@ -638,7 +647,7 @@ def leaf(text, quoted, lists, previous=None):
     ):
         if fits:
             shorter = re.sub(rf"{amount}{limit}(?!\d)(?: taka)?(?: each)?", " ", rest, count=1)
-            if shorter != rest and has(shorter, r"\d|ismissing|\blist"):
+            if shorter != rest and has(shorter, r"\d|ismissing|\blist|\btrue\b|\bfalse\b"):
                 rest, subject_text = shorter, f"{shorter} {number} "
                 break
 
@@ -686,7 +695,7 @@ def leaf(text, quoted, lists, previous=None):
             return {"fact": fact, "op": op, "value": typed_list(fact, items, quoted)}
 
     number = numeric_operator(rest)
-    if number and not (window is None and has(rest, r"\baged?\b|\bage band\b")):
+    if number and not (window is None and has(rest, r"\baged?\b(?! of the (?:\w+'s )?account)|\bage band\b")):
         op, value, without = number
         subject = without + subject_text[len(rest) :]
         fact = subject_of(subject, window) or pronoun
@@ -733,7 +742,7 @@ def leaf(text, quoted, lists, previous=None):
         rf"\b{equals} (?:exactly )?(?:the (?:number|integer|value) )?{NUMBER}\b(?!-)",
         rest,
     )
-    if m and not has(rest, r"\baged?\b|\bage band\b"):
+    if m and not has(rest, r"\baged?\b(?! of the (?:\w+'s )?account)|\bage band\b"):
         return done(op, int(m[1]), subject_text[:])
     m = re.search(r"\bexactly (-?\d+)\b", rest)
     if m:

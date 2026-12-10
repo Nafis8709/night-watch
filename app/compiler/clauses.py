@@ -63,8 +63,8 @@ def split(text, quoted, lists, previous):
     if not 2 <= len(spans) <= 4:
         return None
 
-    def whole(part):
-        found = leaf(part, quoted, lists, previous)
+    def whole(part, before=previous):
+        found = leaf(part, quoted, lists, before)
         return found if fits(found, part) and len(VALUE.findall(part)) <= values_used(found) else None
 
     if whole(text):
@@ -80,7 +80,7 @@ def split(text, quoted, lists, previous):
         first = whole(left)
         if not first:
             continue
-        last = whole(right)
+        last = whole(right, first.get("fact", previous))
         rest = [last] if last else split(right, quoted, lists, previous)
         if not rest or any(first.get("fact") == r.get("fact") and first.get("fact") in BOOLEAN for r in rest):
             continue
