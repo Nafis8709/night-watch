@@ -1,0 +1,65 @@
+[
+  {
+    "seq": 3,
+    "expected": {
+      "status": 200,
+      "body": {
+        "decision": "APPROVE",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": [],
+        "facts": {},
+        "balance_after": 990
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "APPROVE",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": [],
+        "balance_after": 980,
+        "facts": {},
+        "explanation": "APPROVE (NONE): no rule matched, default applied."
+      },
+      "seconds": 2.004921394007397
+    },
+    "differences": [
+      "balance_after",
+      "latency"
+    ]
+  },
+  {
+    "seq": 2,
+    "expected": {
+      "status": 409,
+      "body": {
+        "error": "STALE_SEQ"
+      }
+    },
+    "actual": {
+      "status": 200,
+      "body": {
+        "decision": "APPROVE",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": [],
+        "balance_after": 990,
+        "facts": {},
+        "explanation": "APPROVE (NONE): no rule matched, default applied."
+      },
+      "seconds": 0.002185053992434405
+    },
+    "differences": [
+      "HTTP status"
+    ]
+  }
+]
+4 deliveries, 2 mismatches

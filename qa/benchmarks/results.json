@@ -1,0 +1,128 @@
+[
+  {
+    "phase": "history~100",
+    "requests": 90,
+    "elapsed_s": 0.16399641300085932,
+    "requests_per_s": 548.7924909645945,
+    "statuses": {
+      "200": 90
+    },
+    "timeouts": 0,
+    "network_errors": 0,
+    "wrong_200": 0,
+    "p50_ms": 44.01970800245181,
+    "p95_ms": 46.89953000342939,
+    "p99_ms": 47.20407500280999,
+    "max_ms": 47.20407500280999,
+    "rss_before_kib": 46056,
+    "rss_after_kib": 46340
+  },
+  {
+    "phase": "history~1000",
+    "requests": 90,
+    "elapsed_s": 0.1752570570097305,
+    "requests_per_s": 513.5313894664058,
+    "statuses": {
+      "200": 90
+    },
+    "timeouts": 0,
+    "network_errors": 0,
+    "wrong_200": 0,
+    "p50_ms": 46.373279503313825,
+    "p95_ms": 49.541560001671314,
+    "p99_ms": 49.776337007642724,
+    "max_ms": 49.776337007642724,
+    "rss_before_kib": 48924,
+    "rss_after_kib": 49200
+  },
+  {
+    "phase": "history~5000",
+    "requests": 90,
+    "elapsed_s": 0.1642018040001858,
+    "requests_per_s": 548.1060366419492,
+    "statuses": {
+      "200": 90
+    },
+    "timeouts": 0,
+    "network_errors": 0,
+    "wrong_200": 0,
+    "p50_ms": 41.61579100036761,
+    "p95_ms": 45.501622997107916,
+    "p99_ms": 46.25424000550993,
+    "max_ms": 46.25424000550993,
+    "rss_before_kib": 61568,
+    "rss_after_kib": 61820
+  },
+  {
+    "phase": "history~15000",
+    "requests": 90,
+    "elapsed_s": 0.16709119199367706,
+    "requests_per_s": 538.6280325500683,
+    "statuses": {
+      "200": 90
+    },
+    "timeouts": 0,
+    "network_errors": 0,
+    "wrong_200": 0,
+    "p50_ms": 41.951489001803566,
+    "p95_ms": 46.82047800451983,
+    "p99_ms": 46.942974004196,
+    "max_ms": 46.942974004196,
+    "rss_before_kib": 93368,
+    "rss_after_kib": 93648
+  },
+  {
+    "phase": "open-sessions=1",
+    "requests": 6,
+    "elapsed_s": 0.007965815995703451,
+    "requests_per_s": 753.2185030681402,
+    "statuses": {
+      "200": 6
+    },
+    "timeouts": 0,
+    "network_errors": 0,
+    "wrong_200": 0,
+    "p50_ms": 1.277493494853843,
+    "p95_ms": 1.423010995495133,
+    "p99_ms": 1.423010995495133,
+    "max_ms": 1.423010995495133,
+    "rss_before_kib": 93648,
+    "rss_after_kib": 93648
+  },
+  {
+    "phase": "open-sessions=30",
+    "requests": 180,
+    "elapsed_s": 0.2798940560023766,
+    "requests_per_s": 643.1004736966319,
+    "statuses": {
+      "200": 180
+    },
+    "timeouts": 0,
+    "network_errors": 0,
+    "wrong_200": 0,
+    "p50_ms": 27.35668600507779,
+    "p95_ms": 40.7317659992259,
+    "p99_ms": 42.75559099914972,
+    "max_ms": 42.963563988450915,
+    "rss_before_kib": 93740,
+    "rss_after_kib": 94184
+  },
+  {
+    "phase": "open-sessions=150",
+    "requests": 900,
+    "elapsed_s": 1.4037623909971444,
+    "requests_per_s": 641.1341447612774,
+    "statuses": {
+      "200": 900
+    },
+    "timeouts": 0,
+    "network_errors": 0,
+    "wrong_200": 0,
+    "p50_ms": 27.65513500344241,
+    "p95_ms": 41.02146200602874,
+    "p99_ms": 42.70711699791718,
+    "max_ms": 43.24832400016021,
+    "rss_before_kib": 94884,
+    "rss_after_kib": 97404
+  }
+]

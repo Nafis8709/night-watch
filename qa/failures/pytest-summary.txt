@@ -1,0 +1,46 @@
+...F....................................................F............F.. [ 44%]
+.............FF......................................................... [ 88%]
+..................                                                       [100%]
+=================================== FAILURES ===================================
+______________________ test_delivery[gap-above-deadline] _______________________
+qa/tests/test_concurrency.py:13: in test_delivery
+    assert_case(case)
+qa/tests/support.py:21: in assert_case
+    assert not failures, (
+           ^^^^^^^^^^^^
+E   AssertionError: gap-above-deadline: [(3, ['balance_after', 'latency']), (2, ['HTTP status'])] (details in /home/ratul/IIT/night-watch/qa/failures/observed/gap-above-deadline.json)
+_____________ test_contract[builtin-counterparty.first_seen_days] ______________
+qa/tests/test_functional.py:19: in test_contract
+    assert_case(case)
+qa/tests/support.py:21: in assert_case
+    assert not failures, (
+           ^^^^^^^^^^^^
+E   AssertionError: builtin-counterparty.first_seen_days: [(4, ['decision', 'reason_codes', 'matched_rules', 'facts']), (5, ['facts'])] (details in /home/ratul/IIT/night-watch/qa/failures/observed/builtin-counterparty.first_seen_days.json)
+_____________________ test_contract[absent-event.ref_seq] ______________________
+qa/tests/test_functional.py:19: in test_contract
+    assert_case(case)
+qa/tests/support.py:21: in assert_case
+    assert not failures, (
+           ^^^^^^^^^^^^
+E   AssertionError: absent-event.ref_seq: [(2, ['decision', 'reason_codes', 'matched_rules'])] (details in /home/ratul/IIT/night-watch/qa/failures/observed/absent-event.ref_seq.json)
+___________________ test_contract[rooted-device-is-missing] ____________________
+qa/tests/test_functional.py:19: in test_contract
+    assert_case(case)
+qa/tests/support.py:21: in assert_case
+    assert not failures, (
+           ^^^^^^^^^^^^
+E   AssertionError: rooted-device-is-missing: [(2, ['decision', 'reason_codes', 'matched_rules'])] (details in /home/ratul/IIT/night-watch/qa/failures/observed/rooted-device-is-missing.json)
+________________ test_contract[customer-card-tally-is-missing] _________________
+qa/tests/test_functional.py:19: in test_contract
+    assert_case(case)
+qa/tests/support.py:21: in assert_case
+    assert not failures, (
+           ^^^^^^^^^^^^
+E   AssertionError: customer-card-tally-is-missing: [(2, ['decision', 'reason_codes', 'matched_rules', 'facts']), (3, ['decision', 'reason_codes', 'matched_rules', 'facts']), (4, ['decision', 'reason_codes', 'matched_rules', 'facts'])] (details in /home/ratul/IIT/night-watch/qa/failures/observed/customer-card-tally-is-missing.json)
+=========================== short test summary info ============================
+FAILED qa/tests/test_concurrency.py::test_delivery[gap-above-deadline] - Asse...
+FAILED qa/tests/test_functional.py::test_contract[builtin-counterparty.first_seen_days]
+FAILED qa/tests/test_functional.py::test_contract[absent-event.ref_seq] - Ass...
+FAILED qa/tests/test_functional.py::test_contract[rooted-device-is-missing]
+FAILED qa/tests/test_functional.py::test_contract[customer-card-tally-is-missing]
+5 failed, 157 passed in 17.83s
