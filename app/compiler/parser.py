@@ -104,7 +104,8 @@ SEP = r"(?:,? (?:or|and) |, ?)"
 class Text:
     def __init__(self, raw):
         self.quoted, self.lists = {}, {}
-        text = raw.translate(str.maketrans({"“": '"', "”": '"', "’": "'", "‘": "'", "—": ", ", "–": "-", "\n": " "}))
+        text = re.sub(r'"([^"]*)"', self._quote, raw)  # first, so that quoted text stays exactly as written
+        text = text.translate(str.maketrans({"“": '"', "”": '"', "’": "'", "‘": "'", "—": ", ", "–": "-", "\n": " "}))
         text = re.sub(r'"([^"]*)"', self._quote, text).lower()
         for pattern, new in CONTRACTIONS:
             text = re.sub(pattern, new, text)

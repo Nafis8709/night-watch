@@ -221,6 +221,8 @@ def same_key(text, field):
 def pick(agg, types, window, key=None, where=None, current=None):
     """The feature that fits, or UNDEFINED. Unsaid properties only break ties."""
     found = [(n, f) for n, f in FEATURES.items() if f.agg == agg and set(f.types) == types and f.window == window and f.where == where]
+    if key == "device_id":  # a customer's count never stands in for a device's count
+        found = [(n, f) for n, f in found if f.key == key]
     for attribute, wanted in (("key", key), ("current", current)):
         if len(found) > 1 and wanted is not None:
             found = [(n, f) for n, f in found if getattr(f, attribute) == wanted] or found
