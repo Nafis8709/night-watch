@@ -68,9 +68,10 @@ Python 3.14, Starlette, Uvicorn, Docker, hosted on Railway.
 ## AI tools used
 
 - **Claude Code** (Anthropic, Claude Opus 5.5): design, code, tests, the practice rule texts and review, directed by the team.
+- **Codex** (OpenAI): the independent QA suite and its reports in `qa/`, directed by the team.
 
 ## Credits
 
 - [Starlette](https://www.starlette.io/) and [Uvicorn](https://www.uvicorn.org/) (BSD-3-Clause): web framework and server
-- [HTTPX](https://www.python-httpx.org/) (BSD-3-Clause), [pytest](https://pytest.org/) (MIT) and [Ruff](https://docs.astral.sh/ruff/) (MIT): tests and code quality
+- [HTTPX](https://www.python-httpx.org/) (BSD-3-Clause), [pytest](https://pytest.org/) (MIT), [Hypothesis](https://hypothesis.works/) (MPL-2.0) and [Ruff](https://docs.astral.sh/ruff/) (MIT): tests and code quality
 - Problem statement, rule language and practice night: Byte City AI Hackathon, Department of CSE, RUET
