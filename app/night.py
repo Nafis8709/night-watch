@@ -9,8 +9,6 @@ from app.keywords import MONEY_IN, MONEY_OUT
 from app.rules import Ruleset
 from app.validation import ApiError
 
-IN_FLIGHT_GRACE = 1.0  # seconds on top of the gap timeout, for requests already on the wire
-
 
 def ack():
     return {"decision": "ACK", "reason_codes": ["NONE"], "matched_rules": [], "actions": []}
@@ -29,7 +27,7 @@ class Slot:
 class Night:
     def __init__(self, config, compile_ruleset):
         self.compile_ruleset = compile_ruleset
-        self.gap = config["gap_timeout_ms"] / 1000 + IN_FLIGHT_GRACE
+        self.gap = config["gap_timeout_ms"] / 1000
         self.capacity = config["hold_capacity_per_hour"]
         self.balances = {a["account_id"]: a["balance"] for a in config["accounts"]}
         self.ruleset = Ruleset([], config["rules"]["default"])
