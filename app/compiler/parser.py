@@ -48,7 +48,7 @@ REASONS = [
 REASON = "|".join(p for _, p in REASONS)
 IT = r"(?:it|this|that|the (?:payment|transaction|transfer|event|money|cash[- ]?out)|this (?:payment|transaction|transfer|one|event)|them)"
 DECISION = re.compile(
-    rf"\b(approved?|hold|held|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
+    rf"\b(?<!account )(approved?|hold|held|declined?)(?:s)?(?= |,|\.|$) ?(?:{IT}\b)?(?: for (?:the |our )?analysts?)?"
     rf"(?:,? ?(?:as|with|for|under|and (?:treat|mark|record) it as) (?:an? |it as )?(?:case of |suspected )?({REASON}))?(?: for (?:the |our )?analysts?)?"
 )
 FREEZE = re.compile(r"\bfreez(?:e|ing) (?:the|this|that|their) account\b(?: too| as well)?")
@@ -97,7 +97,7 @@ def take_outcome(text):
 
 # ---- normalisation -------------------------------------------------------------
 
-ITEM = r"(?:the (?:number|string|boolean|value) )?(?:q\d+|-?\d+(?![\d-])|true|false)"
+ITEM = r"(?:the (?:number|string|boolean|value) )?(?:q\d+|-?\d+(?![\d-])|true|false|null)"
 SEP = r"(?:,? (?:or|and) |, ?)"
 
 
@@ -492,7 +492,7 @@ class Nesting:
                 groups[-1].append(item)
         items = [g[0] if len(g) == 1 else {"any": g} for g in groups if g]
         if not items:
-            raise ParseError("no condition")
+            return None
         return items[0] if len(items) == 1 else {"all": items}
 
 
@@ -515,5 +515,8 @@ def parse_rule(raw):
     then, stop, t.text = take_outcome(t.text)
     t.text = GLUE.sub(" ", t.text)
     tokens, doubts = find_leaves(tokenize(normalise(t)), t)
-    when = tidy(Nesting(tokens).parse())
+    when = Nesting(tokens).parse()
+    if when is None:  # nothing here that the keyword table defines: a missing fact, which never matches
+        when, doubts = {"fact": UNDEFINED, "op": "eq", "value": None}, doubts + 1
+    when = tidy(when)
     return {"when": when, "then": then, "stop": stop}, doubts

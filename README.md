@@ -4,7 +4,7 @@ Real-time fraud rule engine for Byte City Bank: Mission 01 of the Byte City AI H
 
 The service receives the events of many simulated banking nights, puts each night back in order, keeps every balance, turns the risk desk's spoken English rules into exact rules, and answers each event once.
 
-**Live service:** _added after deployment_
+**Live service:** https://night-watch-production-ea41a725.up.railway.app
 
 ## Endpoints
 

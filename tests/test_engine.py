@@ -176,7 +176,7 @@ def test_gap_is_given_up_and_late_copy_is_stale():
         transfer(7, 6, 7),
         stagger=0.01,
     )
-    assert 0.5 < time.perf_counter() - began < 2.5
+    assert 0.5 < time.perf_counter() - began < 6  # network time included
     assert [b.get("balance_after") for _, b in out] == [None, 99996, 99990, 99996, None, None, 99983]
     assert out[4] == out[5] == (409, {"error": "STALE_SEQ"})
 

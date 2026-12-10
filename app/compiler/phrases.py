@@ -244,7 +244,7 @@ def history_subject(text, window):
     distinct = has(text, r"\bdifferent\b|\bdistinct\b|\bunique\b|\bseparate\b")
     total = has(
         text,
-        r"\btotal(?:s|led|ling)?\b|\bsum\b|add(?:s|ed|ing)? up|\bcombined\b|altogether|\bin all\b|\btogether\b|how much",
+        r"\btotal(?:s|led|ling)?\b|\bsum\b|add(?:s|ed|ing)? up|\bcombined\b|altogether|\bin all\b|\btogether\b|how much|\bcmp\s+taka\b",
     )
     biggest = has(text, r"\blargest\b|\bbiggest\b|\bhighest\b|\bmaximum\b|\bgreatest\b")
 
@@ -271,7 +271,7 @@ def history_subject(text, window):
     if total and not has(text, r"number of|how many|\bcount\b|times"):
         new = has(
             text,
-            r"new payees?|never (?:been )?paid|first[- ]time payees?|not paid before|no first|first seen",
+            r"new payees?|never (?:been )?paid|first[- ]time payees?|not (?:\w+ )?paid before|no first|first seen|for the first time",
         )
         return pick(
             "sum",
@@ -348,6 +348,10 @@ def field_subject(text):
     for field, pattern in ONLY_ON_OTHER_EVENTS:
         if has(text, pattern):
             return field
+    if has(text, r"\b(?:goes|going|went|sent|made|paid|is|was|transfer\w*|money|payment) (?:in)?to (?:the )?account\b"):
+        return "event.counterparty.account_id"
+    if has(text, r"\baccount (?:still |only |currently |now )*(?:holds?|held|has|had)(?: only| just)?\s+cmp\s+taka"):
+        return "account.balance"
     payee = r"\bpayee|\brecipient|\breceiver|receiving account|\bcounterparty"
     if has(text, OWNED):
         return UNDEFINED
@@ -375,7 +379,7 @@ def field_subject(text):
         text,
         r"never (?:\w+ ){0,3}(?:paid|sent|transferred|pay)|not (?:\w+ ){0,2}paid (?:\w+ ){0,3}before|\bnew\b.*" + f"(?:{payee})",
         f"(?:{payee})" + r".*\b(?:is|was|being) (?:\w+ )?new\b",
-        r"first[- ]time payee|never[- ](?:before[- ])?paid|first (?:ever )?(?:payment|transfer) to|paid before|brand[- ]new|first time (?:they|the customer|this customer)",
+        r"first[- ]time payee|never[- ](?:before[- ])?paid|first (?:ever )?(?:payment|transfer) to|paid (?:\w+ ){0,3}before|\bpaid (?:this|the|that) (?:payee|recipient|person)|brand[- ]new|first time (?:they|the customer|this customer)",
     ):
         return "counterparty.is_new"
     if has(
@@ -390,7 +394,7 @@ def field_subject(text):
     if has(text, r"\bmemo\b|\bnote\b"):
         return "event.memo"
     if has(text, r"\bmerchant|\bshop\b|\bstore\b"):
-        if has(text, r"country|abroad|based in|located"):
+        if has(text, r"country|abroad|based in|located|\b(?:is|was|are|were) (?:in|from)\b"):
             return "event.merchant.country"
         if has(text, r"categor|sells?|kind|type|sort"):
             return "event.merchant.category"
@@ -402,7 +406,7 @@ def field_subject(text):
     if has(text, r"\bagent\b"):
         return "event.agent_id"
     if has(text, payee):
-        if has(text, r"\bbank\b"):
+        if has(text, r"\bbank(?:s|ed|ing)?\b"):
             return "event.counterparty.bank"
         if has(text, r"\bname|\bcalled\b"):
             return "event.counterparty.name"
@@ -465,7 +469,7 @@ def implicit_boolean(fact, text):
             return True
         if has(
             text,
-            r"\bnot (?:a )?(?:brand[- ])?new\b|paid before|already paid|have paid|has paid",
+            r"\bnot (?:a )?(?:brand[- ])?new\b|\bpaid\b",
         ):
             return False
         return True
@@ -506,6 +510,23 @@ def subject_of(text, window):
     return field
 
 
+BARE = r"^\s*(?:(?:that|then|if|and|or|also|is|was|be) )*(?:[gl]te-?\d+|(?:at least|at most|no more than|no less than|more than|less than) -?\d+)(?: taka| minutes?| days?| percent| times)?(?: ago)?\s*$"
+HAPPENED = {"f.new_device": "device change", "f.last_reset_method": "password reset"}
+
+
+def sum_for(feature):
+    """The total that goes with a count of the same payments: "number 3 or more and add up to 40000 Taka"."""
+    f = FEATURES[feature]
+    return next(
+        (
+            n
+            for n, g in FEATURES.items()
+            if g.agg == "sum" and (g.types, g.key, g.window, g.where, g.current) == (f.types, f.key, f.window, f.where, f.current)
+        ),
+        None,
+    )
+
+
 PRONOUN = r"^\s*(?:(?:that|then|if|and|or|also) )*(?:it|that|its value|the value|the total|the sum|the count)(?: (?:is|was|has|also))*\s+(?:containsany|oneof|noneof|gte|lte|at least|no more|more than|less than|equal|not equal|exactly|something other|ismissing|q\d)"
 
 
@@ -514,7 +535,18 @@ def leaf(text, quoted, lists, previous=None):
     text = f" {text} "
     window, rest = find_window(text)
 
-    pronoun = previous if previous and has(text, PRONOUN) else None
+    pronoun = previous if previous and has(text, PRONOUN, BARE) else None
+    if previous in HAPPENED and has(
+        text, r"^\s*(?:(?:and|that|then|also) )*(?:it|that|this|which|the \w+) (?:\w+ )?(?:happened|was|took place|came|occurred)\b.*minutes? ago"
+    ):
+        return leaf(f"minutes since {HAPPENED[previous]} {text}", quoted, lists)
+    if previous in FEATURES and has(text, r"\b(?:add(?:s|ed|ing)? up to|come to|comes to|total(?:s|led|ling)?)\b") and window is None:
+        total = sum_for(previous)
+        number = numeric_operator(rest)
+        if total and number:
+            return {"fact": total, "op": number[0], "value": number[1]}
+    if previous in FEATURES and FEATURES[previous].key == "device_id" and window is not None and same_key(rest, None) is None:
+        rest += " same device "
 
     # Amounts that belong to a feature's own definition, not to the comparison.
     amount = r"(?:\b(?:of|worth|for|each|with amounts? of|with an amount of|whose amount (?:is|was)|that were|which were) )*"
@@ -574,6 +606,8 @@ def leaf(text, quoted, lists, previous=None):
         op, value, without = number
         subject = without + subject_text[len(rest) :]
         fact = subject_of(subject, window) or pronoun
+        if fact in BOOLEAN and op not in ("eq", "neq"):
+            return None  # "20000 Taka or more to payees it had never paid before, in the 90 minutes ..."
         if fact is None and has(without, r"cmp taka|cmp$|taka"):
             fact = "event.amount"
         if fact is None:
@@ -621,11 +655,11 @@ def leaf(text, quoted, lists, previous=None):
             return found
 
     # Enum values and yes/no facts said in plain words.
-    if has(rest, THIS_TOO, NOT_THIS) and not has(rest, r"\bpayee|\brail\b"):
-        return None  # "counting this transfer too" refines a neighbouring comparison
     fact = field_subject(rest)
     if fact in BOOLEAN:
         return {"fact": fact, "op": "eq", "value": implicit_boolean(fact, rest)}
+    if has(rest, THIS_TOO, NOT_THIS) and not has(rest, r"\bpayee|\brail\b"):
+        return None  # "counting this transfer too" refines a neighbouring comparison
     for field in (
         "event.customer.age_band",
         "event.rail",
@@ -649,7 +683,7 @@ def leaf(text, quoted, lists, previous=None):
             if field == "event.rail" and value == "INTERNAL" and not has(rest, r"internal|transfer|rail|sent|bank"):
                 continue
             return plain_enum(field, value, rest, op)
-    if fact in {f for f, _ in ONLY_ON_OTHER_EVENTS}:
+    if fact in {f for f, _ in ONLY_ON_OTHER_EVENTS} and not has(rest, r"\bsince\b|\blatest\b|\blast\b"):
         return {"fact": fact, "op": op, "value": None}
     kinds = types_in(rest)
     if len(kinds) == 1 and fact in (None, "event.type", "event.account_id"):
@@ -693,7 +727,7 @@ def typed_list(fact, items, quoted):
     """Resolve list items: quoted strings, numbers, booleans, or enum values in plain words."""
     out = []
     for item in items:
-        item = item.strip()
+        item = re.sub(r"^the (?:boolean|value) ", "", item.strip())
         m = re.search(r"\bq\d+\b", item)
         if m:
             out.append(quoted[m[0]])
@@ -701,6 +735,8 @@ def typed_list(fact, items, quoted):
             out.append(item == "true")
         elif fact in ENUMS or fact == "event.type":
             out.append(enum_value(fact, item) or item)
+        elif item == "null":
+            out.append(None)
         elif re.fullmatch(r"(?:the number )?-?\d+(?: taka| minutes?| days?)?", item):
             out.append(int(re.search(r"-?\d+", item)[0]))
         else:

@@ -9,7 +9,7 @@ from app.keywords import MONEY_IN, MONEY_OUT
 from app.rules import Ruleset
 from app.validation import ApiError
 
-IN_FLIGHT_GRACE = 0.3  # seconds on top of the gap timeout, for requests already on the wire
+IN_FLIGHT_GRACE = 1.0  # seconds on top of the gap timeout, for requests already on the wire
 
 
 def ack():
