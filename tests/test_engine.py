@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from tests.helpers import card, cashout, customer, envelope, ruleset, send_all, start, transfer, verdict
+from tests.helpers import card, cashout, customer, envelope, ruleset, send_all, start, transfer, ts, verdict
 
 STOP, GO = "and don't check any further rules.", "and keep checking the rest."
 HOLD_BIG = ("R-1", 1, f"If the amount is 10000 Taka or more, hold it as mule activity {GO}")
@@ -101,7 +101,7 @@ def test_freeze():
     )
     assert out[1][1]["decision"] == "DECLINE" and out[1][1]["actions"] == [{"type": "FREEZE", "account_id": "A-1"}]
     assert out[1][1]["matched_rules"] == ["R-1", "R-9"] and out[1][1]["balance_after"] == 100000
-    assert out[1][1]["reason_codes"] == ["MULE_ACTIVITY", "ACCOUNT_TAKEOVER"]
+    assert out[1][1]["reason_codes"] == ["ACCOUNT_TAKEOVER"]  # the losing HOLD gives no reason
     for _, b in out[2:4]:
         assert (b["decision"], b["reason_codes"], b["actions"], b["matched_rules"]) == ("DECLINE", ["ACCOUNT_FROZEN"], [], [])
     assert out[4][1]["decision"] == "APPROVE" and out[4][1]["balance_after"] == 100100
@@ -179,6 +179,40 @@ def test_gap_is_given_up_and_late_copy_is_stale():
     assert 0.5 < time.perf_counter() - began < 6  # network time included
     assert [b.get("balance_after") for _, b in out] == [None, 99996, 99990, 99996, None, None, 99983]
     assert out[4] == out[5] == (409, {"error": "STALE_SEQ"})
+
+
+def test_only_winning_rules_give_reasons():
+    rules = [
+        ("a", 1, f"If the amount is at least 1 Taka, approve it as card testing {GO}"),
+        ("b", 2, f"If the amount is at least 10 Taka, hold it as mule activity {GO}"),
+        ("c", 3, f"If the amount is at least 10 Taka, hold it as card testing {GO}"),
+        ("d", 4, f"If the amount is at least 100 Taka, decline it as a social engineering scam {GO}"),
+        ("e", 5, f"If the amount is at least 1000 Taka, decline it with no fraud reason {GO}"),
+        ("f", 6, f"If the amount is equal to 7 Taka, hold it with no fraud reason {GO}"),
+    ]
+    out = run(start(*rules), transfer(2, 1, 1), transfer(3, 2, 10), transfer(4, 3, 100), transfer(5, 4, 1000), transfer(6, 5, 7))
+    got = [(b["decision"], b["reason_codes"], b["matched_rules"]) for _, b in out[1:]]
+    assert got == [
+        ("APPROVE", ["CARD_TESTING"], ["a"]),
+        ("HOLD", ["MULE_ACTIVITY", "CARD_TESTING"], ["a", "b", "c"]),
+        ("DECLINE", ["SOCIAL_ENGINEERING_SCAM"], ["a", "b", "c", "d"]),
+        ("DECLINE", ["SOCIAL_ENGINEERING_SCAM"], ["a", "b", "c", "d", "e"]),
+        ("HOLD", ["NONE"], ["a", "f"]),
+    ]
+
+
+def test_duplicate_may_differ_in_received_at():
+    first = transfer(3, 2, 100)
+    again, waiting = first | {"received_at": ts(30)}, transfer(4, 3, 5)
+    opening = start()
+    # seq 3 and its copy wait together for seq 2; later copies come after the answer.
+    out = send_all([[opening], [first, again, transfer(2, 1, 1)], [again, opening | {"received_at": ts(9)}, waiting], [again | {"amount": 101}]])
+    out = [(status, body) for _, status, body in out]
+    assert out[1] == out[2] == out[4] and out[1][0] == 200 and out[5] == out[0]
+    assert out[6][1]["balance_after"] == 100000 - 106
+    assert out[7] == (409, {"error": "PAYLOAD_MISMATCH"})
+    bad = send_all([[opening], [first | {"seq": 2}], [first | {"seq": 2, "received_at": "yesterday"}]])
+    assert bad[2][1:] == (400, {"error": "INVALID_FIELD"})
 
 
 def test_payload_mismatch_changes_nothing():

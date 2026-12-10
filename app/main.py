@@ -23,7 +23,8 @@ async def decide(request):
         event, night = validate(data, nights.get)
         if night is None:
             night = nights[event["session_id"]] = Night(event["config"], compile_ruleset)
-        payload = json.dumps(data, sort_keys=True)  # keeps 1, 1.0 and true apart
+        # A duplicate may differ in received_at only (SPEC A3). JSON text keeps 1, 1.0 and true apart.
+        payload = json.dumps({k: v for k, v in data.items() if k != "received_at"}, sort_keys=True)
         status, body = await night.submit(payload, event)
     except ApiError as e:
         status, body = e.status, {"error": e.code}

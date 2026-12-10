@@ -68,11 +68,12 @@ def facts_read(cond):
 
 
 def combine(matched, default):
-    """SPEC assumptions A1 and A2: the strictest decision wins; all matched reasons are listed."""
+    """SPEC A1 and A2: the strictest decision wins, and only the rules with that decision give reasons."""
     if not matched:
         return default["decision"], [default["reason"]]
     decision = max((r["then"]["decision"] for r in matched), key=STRICTNESS.__getitem__)
-    reasons = list(dict.fromkeys(r["then"]["reason"] for r in matched if r["then"]["reason"] != "NONE"))
+    winners = [r["then"]["reason"] for r in matched if r["then"]["decision"] == decision]
+    reasons = list(dict.fromkeys(reason for reason in winners if reason != "NONE"))
     return decision, reasons or ["NONE"]
 
 

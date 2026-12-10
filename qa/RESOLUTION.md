@@ -15,3 +15,11 @@ The fixed wordings are also covered by `tests/test_compiler.py`. On Windows, set
 ## Second round (ADVERSARIAL_RUN.md)
 
 The three findings (card payments counted or compared per merchant, and the 20-minute bill count including the current event) were reproduced and fixed. They had one cause: a history description was matched to the closest keyword even when its scope, filter or inclusion of the current event differed. Such a description now reads a missing fact (RL §1.6, item 5). `tests/test_compiler.py` covers 34 wordings of this kind.
+
+## Organizer clarifications (10 December)
+
+- The strictest matched decision wins: DECLINE > HOLD > APPROVE. The service already did this.
+- `reason_codes` now lists only reasons of matched rules with the winning decision.
+- A duplicate may differ in `received_at`. It now gets the first answer again instead of `409 PAYLOAD_MISMATCH`.
+
+The QA oracle follows the same rules and no longer rejects mixed outcomes.

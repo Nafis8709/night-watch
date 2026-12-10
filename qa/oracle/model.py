@@ -108,15 +108,15 @@ class Night:
                 matched.append(rule)
                 if rule["stop"]:
                     break
-        outcomes = {(r["decision"], r["reason"]) for r in matched}
-        if len(outcomes) > 1:
-            raise ValueError("Oracle session contains unspecified mixed outcomes")
-        default = self.rules["default"]
-        decision, reason = next(iter(outcomes), (default["decision"], default["reason"]))
-        result = body(decision, reason)
+        # Organizer clarification: DECLINE > HOLD > APPROVE, and only rules with the winning decision give reasons.
+        outcomes = matched or [self.rules["default"]]
+        decision = next(d for d in ("DECLINE", "HOLD", "APPROVE") if any(r["decision"] == d for r in outcomes))
+        reasons = list(dict.fromkeys(r["reason"] for r in outcomes if r["decision"] == decision))
+        result = body(decision)
+        result["reason_codes"] = [r for r in reasons if r != "NONE"] or ["NONE"]
         result["matched_rules"] = [r["id"] for r in matched]
         result["facts"] = {k: v for k, v in facts.items() if k in BUILTINS or k[2:] in FEATURES and k.startswith("f.")}
-        return result, any(r["freeze"] for r in matched)
+        return result, any(r["freeze"] and r["decision"] == "DECLINE" for r in matched)
 
     def money(self, event):
         source, amount = event["account_id"], event["amount"]

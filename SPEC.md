@@ -34,9 +34,9 @@ Order: JSON object, envelope, known type, session exists, type fields, accounts.
 - `facts` holds every feature and built-in fact read by any enabled rule, even one not reached because of a stop.
 
 ## Assumptions
-- A1 Several matched rules: the strictest decision wins (DECLINE > HOLD > APPROVE). Not stated; PS §10.2 step 6 ("final decision", "any matched DECLINE rule") points to it.
-- A2 `reason_codes`: distinct reasons of all matched rules in evaluation order, without NONE unless nothing else remains. PS §8.2 says only "from the matched rules".
-- A3 Payload comparison is JSON equality over the whole event, including `received_at`.
+- A1 Several matched rules: the strictest decision wins (DECLINE > HOLD > APPROVE). Confirmed by the organisers on 10 December.
+- A2 `reason_codes`: reasons only of the matched rules whose decision is the winning one (organisers, 10 December), in evaluation order. Assumed: each reason once, and NONE only when no other reason remains. `matched_rules` keeps every matched rule.
+- A3 A duplicate has the same session_id, seq and payload; `received_at` may differ (organisers, 10 December). It is validated but left out of the comparison.
 - A4 A `type` that is not a string is INVALID_FIELD; an unknown string is UNKNOWN_TYPE.
 - A5 The wait for a missing seq starts when the service receives the first later event and lasts exactly `gap_timeout_ms`.
 - A6 A condition with a clear outcome but wording that matches nothing in the keyword table reads a missing fact (RL §1.4), so that rule never matches and the rest of the ruleset stays in force. The log names it. 422 is kept for texts without a recognisable outcome.
